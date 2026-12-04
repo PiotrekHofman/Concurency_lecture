@@ -1,0 +1,381 @@
+\documentclass{tutorial}
+%\usepackage{amsmath,amssymb}
+\includeunfinishedtrue
+\usepackage{mathdots}
+\usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+\crefname{algocf}{algorithm}{algorithms}
+\Crefname{algocf}{Algorithm}{Algorithms}
+\renewcommand{\thealgocf}{(\Alph{algocf})}
+
+\newsavebox{\towerbrace}
+\newsavebox{\towerlabel}
+
+\newcommand{\Lang}{\mathcal{L}}
+\let\L=\Lang
+\AtBeginDocument{%
+	\renewcommand{\setminus}{-}
+	\let\wqoleq=\preccurlyeq
+	\let\wqogeq=\succcurlyeq
+	\let\cleq=\preccurlyeq
+	\let\cgeq=\succcurlyeq
+}
+\newcommand\ew{\varepsilon}
+\def\N{\mathbb{N}}
+\def\Z{\mathbb{Z}}
+\def\R{\mathbb{R}}
+\def\Q{\mathbb{Q}}
+\def\C{\mathbb{C}}
+\def\A{\mathbb{A}}
+\def\frA{\mathfrak{A}}
+\def\wstr#1{\frA_{#1}}
+\def\MSO{\textsf{MSO}\xspace}
+\DeclareMathOperator{\tower}{Tower}
+\def\Tower#1{\tower\lp#1\rp}
+\DeclareMathOperator{\poly}{Poly}
+\DeclareMathOperator{\Th}{Th}
+\newcommand{\EXPSPACE}{\mathsf{EXPSPACE}}
+\newcommand{\NEXPTIME}{\mathsf{NEXPTIME}}
+\newcommand{\PSPACE}{\mathsf{PSPACE}}
+\newcommand{\ELEMENTARY}{\mathsf{ELEMENTARY}}
+\newcommand{\TOWER}{\mathsf{TOWER}}
+\newcommand{\DTIME}[1]{\mathsf{DTIME}\lp#1\rp}
+\newcommand{\NTIME}[1]{\mathsf{NTIME}\lp#1\rp}
+\newcommand{\DSPACE}[1]{\mathsf{DSPACE}\lp#1\rp}
+\newcommand{\NSPACE}[1]{\mathsf{NSPACE}\lp#1\rp}
+\newcommand{\supp}{\operatorname{supp}}
+\newcommand{\OFA}{\ensuremath{\mathsf{OFA}}\xspace}
+
+%\DeclareMathSymbol{\mathhyphen}{\mathord}{letters}{"2D}
+\mathchardef\mathhyphen="2D
+
+
+\semester{Z. 2026}
+\coursetitle{Concurrency}
+\lecturer{P. Hofman}
+
+\tutorial{4}{12}{2026}
+
+\documenttitle{Tutorial, \formatdate, by \textsc{vrm}}
+\abstract{Bisimilarity, EF games, etc.}
+
+\renewcommand{\thesection}{\Alph{section}.}
+
+
+\begin{document}
+\maketitle
+%\paragraph{Today:} Bisimulation approximants and silent transitions.
+
+\begin{exercise}[Bisimilarity in BPP]
+Consider a BPP given by finitely many rules of the form
+$X \xrightarrow{a} \alpha$, where $\alpha$ is a multiset
+of process variables.
+
+\begin{enumerate}
+    \item Show that the induced LTS is finitely branching.
+    \item Show that bisimilarity is a congruence with
+    respect to parallel composition, i.e.
+    \[
+        \alpha \sim \beta
+        \implies
+        \alpha+\gamma \sim \beta+\gamma.
+    \]
+    \item Does the analogous statement hold for every
+    finite approximant $\sim_n$?
+\end{enumerate}
+
+\begin{hint}
+For (b), construct a bisimulation containing all pairs
+$(\alpha+\gamma,\beta+\gamma)$ with $\alpha\sim\beta$.
+For (c), proceed by induction on $n$.
+\end{hint}
+\end{exercise}
+
+
+\begin{exercise}[Convergence of finite approximants]
+Let $\mathcal T=(S,\Sigma,\to)$ be an LTS and let
+\[
+    R=\bigcap_{n<\omega}\sim_n.
+\]
+
+\begin{enumerate}
+    \item Show that $\sim\,\subseteq R$.
+    \item Assuming that $\mathcal T$ is finitely branching,
+    show that $R$ is a bisimulation.
+    \item Construct an infinitely branching LTS for which
+    $\sim\,\subsetneq R$.
+\end{enumerate}
+
+\begin{hint}
+For (b), use the pigeonhole principle to find a single
+matching successor that works for arbitrarily large $n$.
+For (c), consider finite chains of unbounded length
+and an infinite chain.
+\end{hint}
+\end{exercise}
+
+
+\begin{exercise}[Ordinal bisimulation games]
+Extend the definition of approximants to arbitrary ordinals
+by putting
+\[
+    \sim_0=S\times S,\qquad
+    \sim_{\alpha+1}=F(\sim_\alpha),\qquad
+    \sim_\lambda=\bigcap_{\beta<\lambda}\sim_\beta
+\]
+for every nonzero limit ordinal $\lambda$, where $F$
+is the bisimulation operator.
+
+Consider the following generalisation of the bisimulation
+game. At a position $(s,t,\alpha)$, Spoiler chooses an
+ordinal $\beta<\alpha$ and makes a transition from one
+of the two states. Duplicator must match this transition,
+and the game continues with ordinal $\beta$.
+
+\begin{enumerate}
+    \item Show that every play is finite.
+    \item Show that Duplicator has a winning strategy
+    from $(s,t,\alpha)$ iff $s\sim_\alpha t$.
+    \item Explain why the games starting with $\omega$
+    and $\omega+1$ are not equivalent, even though
+    every play in either game is finite.
+\end{enumerate}
+
+\begin{hint}
+For (b), use transfinite induction and distinguish
+successor from limit ordinals.
+For (c), consider when Spoiler must commit to a finite
+remaining number of rounds.
+\end{hint}
+\end{exercise}
+
+
+\begin{exercise}[Ordinals as transition systems]
+Given an ordinal $\gamma$, consider the LTS with state
+space $\gamma+1$ and transitions
+\[
+    \alpha\xrightarrow{a}\beta
+    \quad\text{iff}\quad \beta<\alpha.
+\]
+
+\begin{enumerate}
+    \item Show that no two distinct states are bisimilar.
+    \item Show that, for every ordinal $\delta$,
+    \[
+        \alpha\sim_\delta\beta
+        \quad\text{iff}\quad
+        \alpha=\beta
+        \text{ or }
+        \alpha,\beta\geq\delta.
+    \]
+    \item Determine the least ordinal $\delta$ for which
+    $\sim_\delta$ coincides with bisimilarity.
+    \item Deduce that there is no countable ordinal
+    at which the approximants of every countable
+    LTS stabilise.
+\end{enumerate}
+
+\begin{hint}
+For (b), use transfinite induction on $\delta$.
+In the successor case, distinguish transitions to
+states below $\delta$ from transitions to states
+greater than or equal to $\delta$.
+\end{hint}
+\end{exercise}
+
+
+\begin{exercise}[Stabilisation of approximants]
+Let $\mathcal T=(S,\Sigma,\to)$ be an arbitrary LTS.
+
+\begin{enumerate}
+    \item Show that $\sim_\beta\,\subseteq\,\sim_\alpha$
+    whenever $\alpha\leq\beta$.
+    \item Show that if
+    $\sim_\alpha=\sim_{\alpha+1}$, then
+    $\sim_\beta=\sim_\alpha$ for every $\beta\geq\alpha$.
+    \item Show that there exists an ordinal $\alpha$
+    for which $\sim_\alpha=\sim$.
+    \item Show that if $S$ is countable, then such an
+    ordinal can be chosen to be countable.
+\end{enumerate}
+
+\begin{hint}
+Every strict inclusion removes at least one pair
+from $S\times S$. How many such inclusions can there be?
+\end{hint}
+\end{exercise}
+
+
+\begin{exercise}[Weak and branching bisimilarity]
+Consider the following CCS processes:
+\[
+    P=a.(\tau.b.0+c.0)+a.b.0,\qquad
+    Q=a.(\tau.b.0+c.0).
+\]
+
+\begin{enumerate}
+    \item Draw the LTSs generated by $P$ and $Q$.
+    \item Show that $P$ and $Q$ are weakly bisimilar.
+    \item Show that they are not branching bisimilar.
+    \item Construct two processes that are branching
+    bisimilar but not strongly bisimilar.
+    \item Give an intuitive explanation of the
+    difference between the three equivalences.
+\end{enumerate}
+
+\begin{hint}
+Consider how $Q$ can match the transition
+$P\xrightarrow{a}b.0$ under each notion of bisimulation.
+\end{hint}
+\end{exercise}
+
+
+\begin{exercise}[Hennessy--Milner logic with Until]
+Consider the logic given by
+\[
+    \varphi::=\top\mid\neg\varphi
+    \mid\varphi\land\varphi
+    \mid\varphi\langle a\rangle\varphi,
+\]
+where $a$ may also be the silent action $\tau$.
+
+The semantics of the last operator is given by
+$s\models\varphi\langle a\rangle\psi$ iff there exists
+a path
+\[
+    s=s_0\xrightarrow{\tau}\cdots
+    \xrightarrow{\tau}s_n\xrightarrow{(a)}t
+\]
+such that $s_i\models\varphi$ for all $0\leq i\leq n$
+and $t\models\psi$.
+Here $\xrightarrow{(a)}$ denotes an $a$-transition
+or, if $a=\tau$, possibly no transition at all.
+
+\begin{enumerate}
+    \item Find a formula distinguishing the two processes
+    from Exercise~6.
+    \item Show that branching bisimilar states satisfy
+    exactly the same formulas of this logic.
+    \item Assuming that the LTS is finite, show the converse.
+\end{enumerate}
+
+\begin{hint}
+For (b), proceed by structural induction.
+For (c), show that each logical equivalence class
+can be characterised by a single formula, and use
+these formulas to establish the transfer condition
+of branching bisimulation.
+\end{hint}
+\end{exercise}
+
+
+\begin{exercise}[Stuttering and divergence]
+Let $\mathrm{CTL}_{-X}$ and $\mathrm{CTL}^*_{-X}$
+denote the fragments of CTL and CTL$^*$
+obtained by removing the Next operator.
+
+\begin{enumerate}
+    \item Express the Weak Until operator $W$ using
+    Until and Boolean connectives.
+    \item Show that inserting finitely many copies
+    of a state along a path does not change the
+    satisfaction of any LTL formula without Next.
+    \item Give an example showing that CTL without Next
+    can distinguish divergence-blind stuttering
+    bisimilar states.
+    \item Why does this not contradict the invariance
+    established in (b)?
+\end{enumerate}
+
+\begin{hint}
+For (b), proceed by structural induction on formulas,
+assuming that the inserted states have identical labels.
+For (c), consider the formula $\mathrm{EG}\,p$
+and introduce a self-loop at a state labelled by $p$.
+\end{hint}
+\end{exercise}
+
+\section{Hennessy--Milner Logic}
+
+Hennessy--Milner Logic (HML) is a modal logic for reasoning
+about labelled transition systems. Its formulas express
+properties of individual states, in terms of the actions
+that can be performed from them and the properties of
+their successors.
+
+The models of HML are labelled transition systems
+$\mathcal T=(S,\Sigma,\to)$.
+Given an alphabet of actions $\Sigma$, the formulas of HML
+are generated by the grammar
+\[
+    \varphi ::= \top \mid \neg\varphi
+    \mid \varphi\land\varphi
+    \mid \langle a\rangle\varphi,
+    \qquad a\in\Sigma.
+\]
+
+The satisfaction relation between states of an LTS and
+formulas of HML is defined inductively as follows:
+\[
+\begin{array}{rcl}
+    s\models\top
+    & & \text{always},\\
+    s\models\neg\varphi
+    &\iff& s\not\models\varphi,\\
+    s\models\varphi\land\psi
+    &\iff& s\models\varphi\text{ and }s\models\psi,\\
+    s\models\langle a\rangle\varphi
+    &\iff& \exists t\in S:
+    s\xrightarrow{a}t\text{ and }t\models\varphi.
+\end{array}
+\]
+
+We also introduce the dual modality
+\[
+    [a]\varphi := \neg\langle a\rangle\neg\varphi,
+\]
+which says that every $a$-successor satisfies $\varphi$.
+
+For example, the formula
+$\langle a\rangle\top\land[b]\bot$ says that an
+$a$-transition is possible, but no $b$-transition is
+possible, whereas the formula
+$\langle a\rangle\langle b\rangle\top$ says that the
+sequence of actions $ab$ can be performed.
+
+Two states $s,t$ are said to be \emph{HML-equivalent},
+written $s\equiv_{\mathrm{HML}}t$, if
+\[
+    s\models\varphi\iff t\models\varphi
+\]
+for every formula $\varphi$ of HML.
+
+The importance of HML lies in the fact that it provides
+a logical characterisation of bisimilarity.
+More precisely, the \emph{Hennessy--Milner theorem}
+states that, in every finitely branching LTS,
+\[
+    s\sim t
+    \quad\iff\quad
+    s\equiv_{\mathrm{HML}}t.
+\]
+
+Furthermore, if we restrict ourselves to formulas of
+modal depth at most $n$, the induced logical equivalence
+coincides with the $n$-th approximant $\sim_n$ in
+finitely branching LTSs.
+
+If the LTS contains silent transitions, labelled by
+a distinguished action $\tau\in\Sigma$, ordinary HML
+treats them just like any other action. In particular,
+it distinguishes states that differ only by the presence
+of a silent transition.
+
+To obtain logical characterisations of weaker notions
+of bisimilarity, we must modify the modalities of HML
+so as to abstract away from silent transitions.
+One such modification is Hennessy--Milner Logic with
+Until (HMLU), which characterises branching bisimilarity
+on finite LTSs and is the subject of the following
+exercise.
+
+\end{document}
