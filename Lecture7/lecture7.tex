@@ -66,7 +66,7 @@
     \item Independence relations and Mazurkiewicz traces.
     \item Dependence graphs, partial orders and Foata normal form.
     \item Trace-closed languages and their specifications.
-    \item Zielonka automata and the distributed realisation theorem.
+    \item Enumerating traces of a Zielonka automaton and synthesising one from a DFA.
   \end{enumerate}
   \vspace{0.4cm}
   \begin{block}{Central question}
@@ -940,77 +940,319 @@ Canonical homomorphism of string into histories is a dependency morphism.
   This follows from the architecture, not from a separately imposed commutation axiom.
 \end{frame}
 
-\begin{frame}{Zielonka's theorem}
-  \begin{block}{Theorem (Zielonka, 1987)}
-    Fix a finite distributed alphabet $(\Sigma,\domn)$ and its induced independence relation $I$.
+\begin{frame}{Which traces does a Zielonka automaton accept?}
+  For an automaton with initial tuple $q^0$ and accepting set $F$, enumerate
+  \[
+    \bigl\{[w]_I \mid \exists q\in F\colon q^0\xrightarrow{w}q\bigr\}.
+  \]
+  Output one Foata normal form for each accepted trace.
 
-    If a language $L\subseteq\Sigma^*$ is
-    \begin{itemize}
-      \item regular, and
-      \item $I$-closed,
-    \end{itemize}
-    then $L$ is recognised by a \textbf{finite deterministic Zielonka automaton} over this distributed alphabet.
-  \end{block}
-  \begin{block}{Conversely}
-    Every language recognised by a finite Zielonka automaton (with global final states) is regular and $I$-closed.
-  \end{block}
-\end{frame}
-
-
-
-\begin{frame}{What does Zielonka's theorem say?}
-  \begin{block}{Specification}
-    A centralised finite automaton can specify a global behaviour language, provided it is closed under the independence relation.
-  \end{block}
-  \begin{block}{Implementation}
-    There exists a finite automaton with separate local states: every action uses only the local states of its participating processes.
-  \end{block}
-  \begin{block}{Limit of the result}
-    The theorem is an expressiveness result. It does \emph{not} promise a small distributed implementation. The construction and its size bounds are nontrivial.
-  \end{block}
-\end{frame}
-
-\begin{frame}{Why local projections are not enough}
-  \begin{block}{Two processes and a trace-closed language}
-    Let $\domn(a)=\{p\}$, $\domn(b)=\{q\}$, and $\domn(c)=\{p,q\}$, so $a\ind b$. Consider
+  \begin{block}{How many outputs for $k$ completed rounds?}
+    In the two-process reset automaton, take $F=\{(0,0)\}$.
+    Each round reads $abc$ or $bac$, with $a\ind b$. Thus $2^k$
+    words give a single output
     \[
-      L=\{acb,\ bca\}.
+      \bigl(\{a,b\}\,\{c\}\bigr)^k.
     \]
-    This language is $I$-closed: the independent actions $a,b$ are never adjacent in either word.
   \end{block}
-  \begin{block}{Project onto each process}
+\end{frame}
+
+\begin{frame}{Breadth-first search over Foata forms}
+  Start a queue with $(\varepsilon,q^0)$. Each entry $(C_1\cdots C_k,q)$
+  records a layer sequence and the tuple it reaches.
+  \begin{enumerate}
+    \item Remove the oldest entry. If $q\in F$, emit $C_1\cdots C_k$.
+    \item Try each nonempty set $B$ of pairwise independent actions
+      enabled at $q$. If $k>0$, require
+      \[
+        \forall b\in B\quad \exists a\in C_k\quad a\dep b.
+      \]
+    \item For each such $B$, execute its actions in any order to obtain
+      $q'$. Enqueue $(C_1\cdots C_k B,q')$.
+  \end{enumerate}
+  The dependence test puts each event in its earliest possible layer.
+  Each trace has one such form, and each level of the search is finite.
+\end{frame}
+
+\begin{frame}{Running the search on the reset automaton}
+  Each edge appends one layer. Double circles mark outputs.
+  \begin{center}
+    \begin{tikzpicture}
+      \node[state,double] (root) at (-3.7,0) {$(0,0)$};
+      \node[state] (a) at (0,1.4) {$(1,0)$};
+      \node[state] (ab) at (0,0) {$(1,1)$};
+      \node[state] (b) at (0,-1.4) {$(0,1)$};
+      \node[state,double] (abc) at (3.7,0) {$(0,0)$};
+      \draw[flowarrow] (root) -- node[midway,above,sloped] {$\{a\}$} (a);
+      \draw[flowarrow] (root) -- node[midway,above] {$\{a,b\}$} (ab);
+      \draw[flowarrow] (root) -- node[midway,below,sloped] {$\{b\}$} (b);
+      \draw[flowarrow] (ab) -- node[midway,above] {$\{c\}$} (abc);
+    \end{tikzpicture}
+  \end{center}
+  At $(1,0)$, $b$ is enabled, but $a\ind b$ rules out the next layer
+  $\{b\}$. The middle branch already contains both events.
+
+  The first outputs are $\varepsilon$ and $\{a,b\}\,\{c\}$.
+  Expanding the rightmost node begins the next round.
+\end{frame}
+
+\section{Synthesising a Zielonka automaton}
+
+\begin{frame}{The synthesis problem}
+  \begin{block}{Given}
+    A DFA $A$ for a trace-closed language $L$ and fixed nonempty
+    process domains $\domn(a)$.
+  \end{block}
+  Construct finite local states $Q_p$, an initial tuple, local updates
+  $\delta_a$ and a set of accepting tuples $F_Z$ such that
+  \[
+    w\in L(A)\quad\Longleftrightarrow\quad w\in L(Z).
+  \]
+  Each $\delta_a$ may read and write only the coordinates in $\domn(a)$.
+
+  \medskip
+  \textbf{Zielonka's theorem (1987).} These automata recognise precisely
+  the regular, trace-closed languages over the given domains.
+
+  \medskip
+  First design a rendezvous by hand. Then derive local memories from
+  the DFA so that their combined contents determine its state.
+\end{frame}
+
+\begin{frame}{Can we synthesise one recogniser per projection?}
+  Test this proposal on $L=\{acb,bca\}$ with $a$ private to $p$,
+  $b$ private to $q$, and $c$ shared. Both words form singleton traces.
+  \begin{center}
+    \begin{tabular}{c|cc|c}
+      $w$ & $\pi_p(w)$ & $\pi_q(w)$ & $w\in L$ \\ \hline
+      $acb$ & $ac$ & $cb$ & yes \\
+      $bca$ & $ca$ & $bc$ & yes \\
+      $abc$ & $ac$ & $bc$ & no
+    \end{tabular}
+  \end{center}
+  Testing $\pi_p(w)\in\pi_p(L)$ and $\pi_q(w)\in\pi_q(L)$ accepts
+  the last row as well. It combines $p$'s projection from the first
+  row with $q$'s from the second.
+
+  \medskip
+  What can the participants check together at $c$?
+\end{frame}
+
+\begin{frame}{A hand-built solution for $\{acb,bca\}$}
+  At $c$, exactly one process must have performed its private action.
+  Use local states $0$ (pending), $1$ (performed) and $2$ (confirmed at $c$).
+  The initial tuple is $(0,0)$.
+  \[
+    \begin{aligned}
+      \delta_a(0)&=1, & \delta_b(0)&=1,\\
+      \delta_c(1,0)&=(2,0), & \delta_c(0,1)&=(0,2).
+    \end{aligned}
+  \]
+  These are all the updates. Set $F_Z=\{(2,1),(1,2)\}$ so that the
+  remaining process must act once after $c$.
+  \[
+    (0,0)\xrightarrow{b}(0,1)\xrightarrow{c}(0,2)\xrightarrow{a}(1,2).
+  \]
+  The symmetric run accepts $acb$. After $ab$, the tuple $(1,1)$ disables $c$.
+\end{frame}
+
+\begin{frame}{Proof strategy for Zielonka's theorem}
+  The preceding design used the special form of $\{acb,bca\}$.
+  For an arbitrary DFA $A=(S,\Sigma,\delta,s_0,F_A)$, use its states
+  to specify what the local memories must jointly determine.
+
+  \begin{block}{Invariant for the blackboard proof}
+    After reading $w$, the tuple of local memories $z(w)$ will satisfy
     \[
-      \pi_p(L)=\{ac,ca\},\qquad \pi_q(L)=\{cb,bc\}.
+      \operatorname{decode}(z(w))=\delta(s_0,w).
     \]
-    A construction accepting whenever both local projections are accepted also accepts $w=abc$, since
+  \end{block}
+  This gives $F_Z=\{z:\operatorname{decode}(z)\in F_A\}$.
+  The construction must preserve the invariant using only the participants
+  of each action.
+
+  \note{On the blackboard, derive language equality from the invariant.
+    Start the construction with two processes.}
+\end{frame}
+
+\begin{frame}{What can a process remember about a private word?}
+  Process $q$ may execute $v$ without knowing the current DFA state
+  at $p$. Its effect on \emph{every} possible state is the map
+  \[
+    h(v)\colon S\to S,\qquad s\cdot h(v)=\delta(s,v).
+  \]
+  There are finitely many such maps. Write their product in reading
+  order, $h(uv)=h(u)h(v)$, with identity $1=h(\varepsilon)$.
+
+  \begin{block}{Why a private update can be applied later}
+    In the minimal complete DFA, the state after $u$ is its set of
+    accepting continuations $u^{-1}L=\{v:uv\in L\}$. For $a\ind b$,
+    trace closure gives $(uab)^{-1}L=(uba)^{-1}L$ for every $u$.
+    Hence $h(a)h(b)=h(b)h(a)$.
+  \end{block}
+\end{frame}
+
+\begin{frame}{Two-process synthesis by delaying private updates}
+  Process $p$ holds a DFA state $s$. Process $q$ holds the map $m$ of
+  its private actions since the last rendezvous. Start at $(s_0,1)$.
+  \begin{center}
+    \begin{tabular}{lll}
+      \toprule
+      Participants & Local update & Meaning \\
+      \midrule
+      $p$ alone on $a$ & $s\gets s\cdot h(a)$ & advance $p$'s state \\
+      $q$ alone on $b$ & $m\gets m h(b)$ & record $b$'s effect \\
+      both on $c$ & $(s,m)\gets(s\cdot(m h(c)),1)$ & apply $m$, then $c$ \\
+      \bottomrule
+    \end{tabular}
+  \end{center}
+  \begin{block}{Decoding the local memories}
+    $\operatorname{decode}(s,m)=s\cdot m$. A private $p$-step preserves
+    the invariant since $h(a)m=mh(a)$. At a rendezvous the accumulated
+    effect becomes part of the stored DFA state.
+  \end{block}
+\end{frame}
+
+\begin{frame}{Running the two-process construction on $\{acb,bca\}$}
+  Use left quotients as DFA states. Initially $s=L$. Write $\beta=h(b)$.
+  A quotient accepts exactly when it contains $\varepsilon$.
+  \begin{center}
+    \begin{tabular}{c|cc|c}
+      Prefix & State $s$ at $p$ & Map $m$ at $q$ & Decoded $s\cdot m$ \\ \hline
+      $\varepsilon$ & $L$ & $1$ & $L$ \\
+      $b$   & $L$ & $\beta$ & $\{ca\}$ \\
+      $bc$  & $\{a\}$ & $1$ & $\{a\}$ \\
+      $bca$ & $\{\varepsilon\}$ & $1$ & $\{\varepsilon\}$ \\
+    \end{tabular}
+  \end{center}
+  On $b$, only $q$ updates. At $c$, the two memories tell $p$ that
+  exactly the continuation $a$ is accepted.
+
+  \medskip
+  For the spurious prefix $ab$, the memories are $(\{cb\},\beta)$.
+  They decode to $\varnothing$, so the construction rejects $abc$.
+\end{frame}
+
+\begin{frame}{Why can merging two views count an event twice?}
+  With three processes, a rendezvous can occur while $p$ is absent.
+  To compute its DFA effect, $q$ and $r$ must combine what they know.
+  The \emph{view} $V_i$ contains process $i$'s events and their causal past.
+  \begin{center}
+    \begin{tikzpicture}[x=1cm,y=1cm]
+      \node[event] (d) at (0,0) {$d$};
+      \node[event] (x) at (2.8,.85) {$x$};
+      \node[event] (y) at (2.8,-.85) {$y$};
+      \node[event] (c) at (5.6,0) {$c$};
+      \node[left=2pt of d] {$p,q$};
+      \node[above right=0pt of x] {$p,r$};
+      \node[below right=0pt of y] {$q$};
+      \node[right=2pt of c] {$q,r$};
+      \draw[dependency] (d) -- (x);
+      \draw[dependency] (d) -- (y);
+      \draw[dependency] (x) -- (c);
+      \draw[dependency] (y) -- (c);
+    \end{tikzpicture}
+  \end{center}
+  At $c$, $q$ has seen $dy$ and $r$ has seen $dx$. Multiplying
+  $h(dy)h(dx)$ counts $d$ twice. Starting with $q$'s view, the
+  contribution needed from $r$ is just $h(x)$.
+\end{frame}
+
+\begin{frame}{Store the effect of the part a partner might need}
+  For an event set $X$, write $h(X)$ for the effect of any linearisation
+  of its induced order. In $V_p$, take the latest event of each process
+  that occurs there. Call the resulting set $C_p$.
+  \begin{block}{Local memory in the general construction}
+    For every $B\subseteq C_p$, store the \emph{residue}
     \[
-      \pi_p(w)=ac\in\pi_p(L),\qquad \pi_q(w)=bc\in\pi_q(L).
+       R_p(B)=h(V_p\setminus{\downarrow B}).
     \]
-    But $abc\notin L$.
+    Removing $\downarrow B$ removes the selected events and their past.
   \end{block}
+  In the diagram $V_r=\{d,x\}$ and $d$ is the latest $q$-event known
+  to $r$. Its entry $R_r(\{d\})=h(x)$ is exactly what $q$ needs.
+
+  \medskip
+  Each process has at most $2^{|P|}$ entries and finite gossip data for
+  comparing the latest events known to the participants.
 \end{frame}
 
-\begin{frame}{The missing information: correlation}
-  \begin{block}{What the projections forget}
-    In $acb$, process $p$ performs $ac$ while $q$ performs $cb$. In $bca$, they perform $ca$ and $bc$. Separate projections also allow the mixed combination $ac$ with $bc$, producing the spurious word $abc$.
-  \end{block}
-  \begin{block}{Scope of the counterexample}
-    This refutes the rule ``accept iff every process accepts its projection,'' not Zielonka's theorem. In this example, local states can retain which projected word occurred, and a suitable set of \emph{global} accepting tuples can accept the two intended combinations while rejecting the mixed one.
-  \end{block}
-  \begin{block}{Why the theorem is nontrivial}
-    A distributed automaton must preserve enough information about which local behaviours can occur together. The theorem guarantees a finite construction that does so; simply recognising each projection independently does not.
-  \end{block}
+\begin{frame}{Updating the table when $q$ and $r$ perform $c$}
+  Before $c$, $V_q=\{d,y\}$ and $V_r=\{d,x\}$. After $c$ their common
+  view is $\{d,x,y,c\}$. Its latest events are $x$ on $p$ and $c$ on $q,r$.
+  \[
+    \begin{aligned}
+      R'(\varnothing)
+         &= \underbrace{h(dy)}_{\text{from }q}\;
+            \underbrace{h(x)}_{\text{from }r}\; h(c),\\[5pt]
+      R'(\{x\})
+         &= \underbrace{h(y)}_{\text{from }q}\;
+            \underbrace{1}_{\text{from }r}\;h(c).
+    \end{aligned}
+  \]
+  In the second row, $\downarrow\{x\}=\{d,x\}$ is already accounted
+  for. A future partner that knows $x$ needs only the effect $h(yc)$.
+
+  \medskip
+  The two entries whose index contains $c$ are $1$, since the past of
+  $c$ is the whole new view.
 \end{frame}
 
+\begin{frame}{The same update for any set of participants}
+  Let $e$ be the new event, labelled $a$, with participants
+  $p_1,\ldots,p_k$. Their new view is $\{e\}\cup\bigcup_i V_{p_i}$.
 
+  To compute entry $B$, return $1$ if $e\in B$. Otherwise start with the
+  past already accounted for, $J_0=\downarrow B$. Add one view at a time.
+  \[
+    J_i=J_{i-1}\cup V_{p_i},\qquad
+    R'(B)=\left(\prod_{i=1}^{k} h(J_i\setminus J_{i-1})\right) h(a).
+  \]
+  The product is in increasing order of $i$. The finite gossip
+  construction identifies each difference as an entry in the old
+  table at $p_i$. \href{https://www.cse.iitb.ac.in/~akshayss/courses/cs735/Mukund-Distributed.pdf}
+  {\emph{(Mukund, Lemma 9.35)}}
 
-
-
-\begin{frame}{Proof}
-Blackbord. 
+  \note{With $B=\varnothing$ and participants $q,r$, the factors are
+    $h(dy)$ and $h(x)$. On the blackboard, use the chain of ideals
+    $J_0\subseteq\cdots\subseteq J_k$ to justify their order.}
 \end{frame}
 
+\begin{frame}{Why the constructed automaton recognises $L(A)$}
+  Initially all views are empty and their residues are $1$.
+  The local update maintains the residue table of every participant.
 
+  To define the accepting tuples, merge the views of \emph{all} processes
+  with $J_0=\varnothing$. Their union is the entire trace of $w$, hence
+  \[
+    \operatorname{decode}(z(w))
+      =s_0\cdot\prod_{i=1}^{|P|}h(J_i\setminus J_{i-1})
+      =s_0\cdot h(w)=\delta(s_0,w).
+  \]
+  Take $F_Z=\{z:\operatorname{decode}(z)\in F_A\}$. This is a predicate
+  on the final tuple. During a run each action uses only its participants.
+
+  \medskip
+  The simulation invariant gives $L(Z)=L(A)$ over the prescribed domains.
+\end{frame}
+
+\begin{frame}{Can we minimise the total number of local states?}
+  The construction gives one realisation. To minimise
+  $\sum_{p\in P}|Q_p|$, enumerate candidates $Z$ in order of that total.
+  At each size there are finitely many local update tables and final sets.
+
+  Complete each candidate's global automaton $G_Z$ with a rejecting
+  sink. Discard $Z$ if $A\times G_Z$ reaches a pair that disagrees on
+  acceptance. By Zielonka's theorem a first match exists.
+
+  \begin{block}{Back to the hand-built automaton for $\{acb,bca\}$}
+    The prefixes $\varepsilon,a,b,ac,bc,acb$ have distinct nonempty
+    quotients. The private letters $a,b$ are both initially enabled, so
+    $ab$ reaches a seventh tuple, with empty quotient. Two local state
+    sets totalling at most five give at most $2\cdot3=6$ tuples.
+    Our $3+3$ states are therefore optimal for this size measure.
+  \end{block}
+\end{frame}
 
 \begin{frame}{References}
   \begin{thebibliography}{10}
@@ -1018,6 +1260,11 @@ Blackbord.
     W. Zielonka.
     \newblock \emph{Notes on finite asynchronous automata}.
     \newblock RAIRO -- Theoretical Informatics and Applications, 21(2):99--135, 1987.
+
+    \bibitem{Mukund12}
+    M. Mukund.
+    \newblock \href{https://doi.org/10.1142/9789814271059_0009}{\emph{Automata on Distributed Alphabets}.}
+    \newblock In \emph{Modern Applications of Automata Theory}, 2012, \S\S9.7--9.8.
 
     \bibitem{BookTraces}
     V. Diekert and G. Rozenberg (eds.).
