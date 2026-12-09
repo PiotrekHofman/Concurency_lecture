@@ -1,0 +1,125 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{geometry}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{hyperref}
+
+\geometry{margin=22mm}
+\hypersetup{hidelinks}
+\setlist[enumerate]{label=(\alph*),leftmargin=*,itemsep=0.16em,topsep=0.2em}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.23em}
+\newcommand{\dom}{\operatorname{dom}}
+\newcommand{\cl}{\operatorname{cl}}
+\newcommand{\occ}{\operatorname{occ}}
+\newcommand{\extra}{\textbf{Optional.}\ }
+
+\begin{document}
+
+\begin{center}
+  {\large \textbf{Theory of Concurrency}}\\[0.25em]
+  {\LARGE \textbf{Exercise sheet 6}}\\[0.2em]
+  {\large Mazurkiewicz traces and distributed alphabets}
+\end{center}
+\vspace{0.25em}
+
+\textbf{Notation.}
+Throughout, $\Sigma$ is a finite alphabet and $I\subseteq\Sigma\times\Sigma$
+is a symmetric, irreflexive independence relation. Let
+$D=(\Sigma\times\Sigma)\setminus I$ and let $[w]_I$ denote the
+Mazurkiewicz trace of a word $w\in\Sigma^*$.
+For the pattern-matching problems, a \emph{factor} (or contiguous subword)
+of a word $w$ is a word $v$ such that $w=xvy$ for some $x,y\in\Sigma^*$;
+a \emph{scattered subword} is a subsequence.
+For algorithmic exercises, give a correctness argument and an upper bound
+on running time.
+
+
+
+\section*{Exercise 1. equality of traces}
+Given alphabet and independence relation $(\Sigma,I)$, and two words $w,v\in\Sigma^*$. Design an algorithm to decide weather $[w]_I=[v]_I$. Prove correctness and analyze the running time in terms of $|w|$, $|v|$ and $|\Sigma|$.
+
+
+\section*{Exercise 2. prefix relation}
+Given alphabet and independence relation $(\Sigma,I)$, and two words $w,v\in\Sigma^*$. 
+Design a definition of a prefix relation for Mazurkiewich traces. Justify your definition.
+Design an aldorithm to decide weather $[w]_I$ is a prefix of $[v]_I$. 
+
+
+\section*{Exercise 3. regularity}
+Let $\Sigma$ be a input alphabet and $I$ an independence relation. Let $L\subseteq\Sigma^*$ be a regular language. Prove that the trace closure $\cl_I(L)$ is also regular. $\cl_{I}(L)=\{v: \exists u\in L\colon [v]_I=[u]_I\}$. Give an upper bound on the size of a DFA recognizing $\cl_I(L)$ in terms of the size of a DFA recognizing $L$ and $|\Sigma|$.
+
+
+\section*{Exercise 4. Independence of state-transforming actions}
+Consider two Boolean variables $x,y\in\{0,1\}$ and three actions,
+all enabled in every state:
+\[
+ a:\ x\leftarrow 1-x,\qquad
+ b:\ y\leftarrow 1-y,\qquad
+ c:\ x\leftarrow y.
+\]
+\begin{enumerate}
+\item Determine the largest independence relation $I$ for which the
+      actions commute from \emph{every} state.
+\item For every pair of distinct dependent actions, exhibit a state in
+      which exchanging their order changes the result.
+
+\item \extra Replace $c$ by $c':x\leftarrow x\oplus y$, where
+      $\oplus$ is Boolean exclusive-or. Recompute the largest
+      independence relation.
+\end{enumerate}
+
+\section*{Exercise 5. Finding a trace in a fixed word}
+\label{ex:word}
+A trace $t=[u]_I$ \emph{occurs in a word} $w$ if $w$ has a
+contiguous factor $v$ with $[v]_I=t$. The input consists of $I$ and
+representative words $u,w$.
+\begin{enumerate}
+\item Design an algorithm deciding whether $t$ occurs in $w$.
+      You may use dependence graphs or a canonical normal form for traces.
+\item Prove correctness and analyze the running time in terms of
+      $|u|$, $|w|$ and $|\Sigma|$.
+\end{enumerate}
+
+\section*{Exercise 6. Finding a trace inside another trace}
+Let $t=[u]_I$ and $s=[w]_I$. Say that $t$ is a \emph{factor of $s$} if
+\[
+  \exists x,y\in\Sigma^*\colon\quad w\equiv_I xuy.
+  \tag{$*$}
+\]
+Equivalently, $s=[x]_I\,t\,[y]_I$ in the trace monoid.
+\begin{enumerate}
+\item Design a decision algorithm for the trace-factor problem. One
+\item Show that the two pattern-matching problems in Exercises 5 and 6
+      are different. In particular, consider $I=\{(a,b),(b,a)\}$,
+      $t=[ac]_I$ and $s=[abc]_I$.
+\end{enumerate}
+
+\section*{Exercise 7. Checking trace closure of a DFA}
+Let $A=(Q,\Sigma,\delta,q_0,F)$ be a \emph{complete minimal DFA},
+with the usual extension of $\delta$ to words.
+\begin{enumerate}
+\item Prove that $L(A)$ is $I$-closed if and only if
+      \[
+          \delta(q,ab)=\delta(q,ba)
+          \qquad\text{for every }q\in Q\text{ and }(a,b)\in I.
+      \]
+\item Design an algorithm for checking $I$-closure and analyze its
+      running time as a function of $|Q|$, $|\Sigma|$, and $|I|$.
+\item Does the equivalence in part (a) remain valid for an arbitrary
+      complete DFA that is not minimal? If not, give a counterexample
+      and formulate the appropriate condition for general DFAs.
+\end{enumerate}
+
+
+\section*{Exercise 8. Number of traces}
+Given a finite alphabet $\Sigma$ and an independence relation $I$. Count the number of distinct traces of length $n$ over $(\Sigma,I)$, i.e., the number of equivalence classes of words of length $n$ under the relation $\equiv_I$. Provide a formula or an algorithm to compute this number and analyze its complexity in terms of $|\Sigma|$, $|I|$, and $n$.
+
+
+\end{document}
