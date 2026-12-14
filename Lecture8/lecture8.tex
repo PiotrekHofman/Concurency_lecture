@@ -1,0 +1,2234 @@
+\documentclass[t,11pt]{beamer}
+
+% Lecture 6 follows the 4:3 Beamer style of the earlier course lectures.
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds}
+\usepackage{array,booktabs}
+
+\definecolor{LectureBlue}{RGB}{46,52,175}
+\definecolor{BlockTitleLav}{RGB}{195,194,231}
+\definecolor{BlockBodyLav}{RGB}{225,226,246}
+\definecolor{SoftGray}{RGB}{115,115,115}
+\useinnertheme[shadow=true]{rounded}
+\setbeamercolor{normal text}{fg=black,bg=white}
+\setbeamercolor{structure}{fg=LectureBlue}
+\setbeamercolor{frametitle}{fg=LectureBlue,bg=white}
+\setbeamercolor{block title}{fg=LectureBlue,bg=BlockTitleLav}
+\setbeamercolor{block body}{fg=black,bg=BlockBodyLav}
+\setbeamercolor{alerted text}{fg=LectureBlue}
+\setbeamerfont{frametitle}{size=\Large,series=\mdseries}
+\setbeamertemplate{blocks}[rounded][shadow=true]
+\setbeamersize{text margin left=8pt,text margin right=8pt}
+\setbeamertemplate{itemize items}[circle]
+\setbeamertemplate{enumerate items}[circle]
+\setlength{\parskip}{2pt}
+
+
+
+
+\tikzset{
+  state/.style={circle,draw=LectureBlue,thick,minimum size=9mm,inner sep=1pt,fill=white},
+  event/.style={circle,draw=LectureBlue,thick,minimum size=10mm,inner sep=1pt,fill=white},
+  flowarrow/.style={-{Latex[length=2mm]},thick,draw=black},
+  dependency/.style={-{Latex[length=2mm]},thick,draw=LectureBlue},
+  localbox/.style={draw=LectureBlue,rounded corners=2pt,inner sep=5pt},
+  tag/.style={font=\small,fill=white,inner sep=1.4pt}
+}
+\newcommand{\domn}{\operatorname{dom}}
+\newcommand{\Pref}{\operatorname{Pref}}
+\newcommand{\lin}{\operatorname{Lin}}
+\newcommand{\Sig}{\Sigma}
+\newcommand{\wi}{\equiv_I}
+\newcommand{\ind}{\mathrel{I}}
+\newcommand{\dep}{\mathrel{D}}
+
+\newcommand{\red}[1]{\textcolor{red}{#1}}
+
+
+\newcommand{\examplegraph}[2]{%
+\begin{center}
+\begin{tikzpicture}[>=Stealth,state/.style={draw,rounded corners,minimum width=14mm,minimum height=7mm},every node/.style={font=\small}]
+\node[state] (p) {$p:0$};
+\node[state,right=14mm of p] (r) {$r:0$};
+\node[state,right=14mm of r] (t) {$t:1$};
+\node[state,below=8mm of p] (q) {$q:0$};
+\node[state,below=8mm of t] (u) {$u:1$};
+\draw[->] (p)--node[above]{$\tau$}(r);
+\draw[->] (r)--node[above]{$a$}(t);
+\draw[->] (q)--node[above]{$#2$}(u);
+\draw[->] (t) edge[loop right] node{$\tau$} (t);
+\draw[->] (u) edge[loop right] node{$\tau$} (u);
+\ifnum#1=1 \draw[->] (r) edge[loop above] node{$\tau$} (r); \fi
+\end{tikzpicture}
+\end{center}}
+
+
+\setbeamertemplate{footline}[frame number]
+\begin{document}
+
+% =========================================================
+\begin{frame}[plain]
+  \vspace{1.10cm}
+  \begin{center}
+    {\huge\color{LectureBlue} Theory of Concurrency\par}
+    \vspace{0.55cm}
+    {\Large Lecture 10: Partial orders reductions\par}
+    \vspace{0.17cm}
+    \vspace{0.94cm}
+    {\large Piotr Hofman\par}
+  \end{center}
+\end{frame}
+
+\begin{frame}{Plan}
+  \begin{enumerate}
+    \item Two view points: LTS and Kripke structures.
+    \item Property to verify (stuttering equivalence).
+    \item Branching bisimilarity.
+    \item Ample sets.
+  \end{enumerate}
+  \vspace{0.4cm}
+  \begin{block}{Central question}
+    What is relevant and how to explore only this.
+  \end{block}
+\end{frame}
+
+
+\section{Two view points: LTS and Kripke structures}
+
+\begin{frame}{Why LTS?}
+  \begin{center}
+  \begin{tikzpicture}[x=1.35cm,y=1cm]
+    \node[state] (s0) at (-3,0) {$s$};
+    \node[state] (s1) at (0,1.25) {$s_1$};
+    \node[state] (s2) at (0,-1.25) {$s_2$};
+    \node[state] (st) at (3,0) {$s'$};
+
+    \draw[flowarrow] (s0) -- node[tag,above] {$a$} (s1);
+    \draw[flowarrow] (s0) -- node[tag,below] {$b$} (s2);
+    \draw[flowarrow] (s1) -- node[tag,above] {$b$} (st);
+    \draw[flowarrow] (s2) -- node[tag,below] {$a$} (st);
+  \end{tikzpicture}
+  \end{center}
+
+   \vspace{0.35cm}
+   \begin{block}{Commutative diamond}
+     \red{Independent actions} $a$ and $b$ may occur in either order and reach the same state.
+   \end{block}
+
+  
+\end{frame}  
+
+\begin{frame}
+\begin{definition}
+An independence relation on a deterministic LTS is a symmetric,
+irreflexive relation $I \subseteq Act \times Act$ such that
+for every $(a,b)\in I$ and every state $s$:
+\begin{itemize}
+    \item \textbf{Enabledness:} if $s \xrightarrow{a} s'$,
+    then $b$ is enabled in $s$ iff it is enabled in $s'$.
+    \item \textbf{Commutativity:} if both $a$ and $b$ are enabled
+    in $s$, then there exists a state $t$ such that
+    $s \xrightarrow{a}\xrightarrow{b} t$ and
+    $s \xrightarrow{b}\xrightarrow{a} t$.
+\end{itemize}
+\end{definition}
+
+
+Is it satisifed by Mazurkiewicz autoamata? Yes, by definition.
+
+\begin{center}
+Hard to define independence relation on Kripke structures. We need to define it on LTS first and then translate it to Kripke structures.
+\end{center}
+
+\end{frame}
+
+\begin{frame}{Why Kripke structures?}
+  \begin{itemize}
+    \item When we analize code we are interested in states not in actions.
+    \item We want to verify properties of states. What are the values of variables in a given state?
+  \end{itemize}
+
+
+
+\end{frame}
+
+\begin{frame}
+\begin{definition}[\cite{NeeleVW2021} 2021]
+A labelled state transition system (LSTS) is a tuple
+$\mathcal{T} = (S, Act, \to, s_0, AP, L)$, where:
+\begin{itemize}
+    \item $S$ is a set of states,
+    \item $Act$ is a set of actions,
+    \item $\to \;\subseteq S \times Act \times S$ is a transition relation,
+    \item $s_0 \in S$ is the initial state,
+    \item $AP$ is a set of atomic propositions,
+    \item $L : S \to 2^{AP}$ is a state labelling function.
+\end{itemize}
+We write $s \xrightarrow{a} t$ whenever $(s,a,t) \in {\to}$.
+An action $a$ is enabled in $s$ if there exists a state $t$
+such that $s \xrightarrow{a} t$.
+\end{definition}
+
+It combines LTS and Kripke structures. We have states, actions and labelling function.
+
+\end{frame}
+
+
+\begin{frame}{How to turn code into LSTS?}
+Initially: $x=0$, $y=0$.
+
+\[
+\begin{array}{ll}
+\textbf{Process } P & \textbf{Process } Q \\[2mm]
+p_1:\ x := x+1 & q_1:\ y := y+1 \\
+p_2:\ y := x   & q_2:\ x := 2
+\end{array}
+\]
+
+We assume that each instruction is atomic and that the
+processes execute according to the interleaving semantics.
+
+
+\end{frame}
+
+\begin{frame}{From a Concurrent Program to an LSTS}
+
+\begin{itemize}
+    \item A state consists of program counters and variable valuations:
+    \[
+        s=(pc_P,pc_Q,x,y).
+    \]
+
+    \item The initial state is
+    \[
+        s_0=(1,1,0,0).
+    \]
+
+    \item Each instruction corresponds to a distinct action:
+    \[
+        Act=\{p_1,p_2,q_1,q_2\}.
+    \]
+
+    \item An action is enabled if the corresponding program
+    counter points to its instruction.
+
+    \item Executing an action updates the variable valuation
+    and advances the corresponding program counter.
+\end{itemize}
+
+\end{frame}
+
+
+\begin{frame}{Transition Relation}
+
+The transition relation is defined by the operational
+semantics of the program:
+
+\begin{align*}
+(1,j,x,y) &\xrightarrow{p_1} (2,j,x+1,y),\\
+(2,j,x,y) &\xrightarrow{p_2} (3,j,x,x),\\
+(i,1,x,y) &\xrightarrow{q_1} (i,2,x,y+1),\\
+(i,2,x,y) &\xrightarrow{q_2} (i,3,2,y).
+\end{align*}
+
+Program counter $3$ denotes a terminated process.
+
+The state space $S$ consists of all states reachable
+from $s_0$.
+
+\end{frame}
+
+
+
+\begin{frame}{The Resulting Transition System}
+\centering
+\begin{tikzpicture}[
+    state/.style={
+        draw, rounded corners,
+        minimum width=1.6cm,
+        minimum height=0.55cm,
+        font=\small
+    },
+    >=Stealth,
+    every edge/.style={draw,->},
+    scale=0.9,
+    transform shape
+]
+
+% Initial state
+\node[state] (s0) at (0,0) {$(1,1,0,0)$};
+
+% One instruction executed
+\node[state] (s1) at (-2,-1.3) {$(2,1,1,0)$};
+\node[state] (s2) at ( 2,-1.3) {$(1,2,0,1)$};
+
+% Two instructions executed
+\node[state] (s3) at (-4,-2.6) {$(3,1,1,1)$};
+\node[state] (s4) at ( 0,-2.6) {$(2,2,1,1)$};
+\node[state] (s5) at ( 4,-2.6) {$(1,3,2,1)$};
+
+% Three instructions executed
+\node[state] (s6) at (-4,-3.9) {$(3,2,1,2)$};
+\node[state] (s7) at (-1.5,-3.9) {$(3,2,1,1)$};
+\node[state] (s8) at ( 1.5,-3.9) {$(2,3,2,1)$};
+\node[state] (s9) at ( 4,-3.9) {$(2,3,3,1)$};
+
+% Terminal states
+\node[state] (s10) at (-3,-5.2) {$(3,3,2,2)$};
+\node[state] (s11) at ( 0,-5.2) {$(3,3,2,1)$};
+\node[state] (s12) at ( 3,-5.2) {$(3,3,3,3)$};
+
+% Transitions
+\path
+(s0) edge node[above left]  {$p_1$} (s1)
+     edge node[above right] {$q_1$} (s2)
+(s1) edge node[above left]  {$p_2$} (s3)
+     edge node[above right] {$q_1$} (s4)
+(s2) edge node[above left]  {$p_1$} (s4)
+     edge node[above right] {$q_2$} (s5)
+(s3) edge node[left]        {$q_1$} (s6)
+(s4) edge node[above left]  {$p_2$} (s7)
+     edge node[above right] {$q_2$} (s8)
+(s5) edge node[right]       {$p_1$} (s9)
+(s6) edge node[left]        {$q_2$} (s10)
+(s7) edge node[left]        {$q_2$} (s11)
+(s8) edge node[right]       {$p_2$} (s10)
+(s9) edge node[right]       {$p_2$} (s12);
+
+\end{tikzpicture}
+\end{frame}
+
+
+\begin{frame}{Independence of Actions}
+
+Assume that each action is a partial function
+$a:S\rightharpoonup S$.
+
+\begin{definition}
+An independence relation $I\subseteq Act\times Act$
+is symmetric and irreflexive.
+For every $(a,b)\in I$ and every state $s$,
+the following conditions hold:
+
+\begin{enumerate}
+    \item \textbf{Enabledness preservation:}
+    if $a$ is enabled in $s$, then
+    \[
+        b\in Enabled(s)
+        \iff b\in Enabled(a(s)).
+    \]
+
+    \item \textbf{Commutativity:}
+    if both $a$ and $b$ are enabled in $s$, then
+    \[
+        a(b(s))=b(a(s)).
+    \]
+\end{enumerate}
+\end{definition}
+
+
+\end{frame}
+
+
+
+\begin{frame}{Independence of Actions}
+
+The identity of actions is preserved in the LSTS.
+
+For example, $p_1$ and $q_1$ are independent:
+\[
+\begin{array}{ccc}
+(1,1,x,y)
+& \xrightarrow{p_1} & (2,1,x+1,y)\\
+{\scriptstyle q_1}\downarrow
+&& \downarrow{\scriptstyle q_1}\\
+(1,2,x,y+1)
+& \xrightarrow{p_1} & (2,2,x+1,y+1)
+\end{array}
+\]
+
+In contrast, $p_1$ and $q_2$ are dependent,
+since both modify $x$ and do not commute.
+
+\begin{block}
+Can we determine independence without constructing the LSTS?
+\end{block}
+
+
+% Independence is determined by the semantics of the program,
+% whereas visibility depends on the verified property.
+
+\end{frame}
+
+
+\begin{frame}{Independence from Source Code}
+
+For each instruction $a$, let
+\begin{itemize}
+    \item $R(a)$ be the set of variables read by $a$,
+    \item $W(a)$ be the set of variables written by $a$.
+\end{itemize}
+
+Two atomic instructions $a$ and $b$ belonging to
+different processes are independent if:
+
+\begin{align*}
+    W(a)\cap R(b)&=\emptyset
+        &&\text{(write-read)},\\
+    R(a)\cap W(b)&=\emptyset
+        &&\text{(read-write)},\\
+    W(a)\cap W(b)&=\emptyset
+        &&\text{(write-write)}.
+\end{align*}
+
+\begin{block}{Observation}
+Two actions may read the same variable without
+being dependent.
+\end{block}
+
+\end{frame}
+
+\begin{frame}{Example: Determining Independence}
+
+\[
+\begin{array}{ll}
+\textbf{Process } P & \textbf{Process } Q \\[2mm]
+p_1:\ x := x+1 & q_1:\ y := y+1 \\
+p_2:\ y := x   & q_2:\ x := 2
+\end{array}
+\]
+
+Which actions are independent?
+
+\pause
+
+\begin{columns}[T]
+\begin{column}{0.45\textwidth}
+\centering
+\[
+\begin{array}{c|cc}
+a & R(a) & W(a)\\ \hline
+p_1 & \{x\} & \{x\}\\
+p_2 & \{x\} & \{y\}\\
+q_1 & \{y\} & \{y\}\\
+q_2 & \emptyset & \{x\}
+\end{array}
+\]
+\end{column}
+
+\begin{column}{0.55\textwidth}
+\centering
+\[
+\begin{array}{c|cccc}
+I & p_1 & p_2 & q_1 & q_2\\ \hline
+p_1 & - & - & \alert{+} & -\\
+p_2 & - & - & - & -\\
+q_1 & \alert{+} & - & - & -\\
+q_2 & - & - & - & -
+\end{array}
+\]
+\end{column}
+\end{columns}
+
+\pause
+
+\[
+I=\{(p_1,q_1),(q_1,p_1)\}.
+\]
+
+\end{frame}
+
+\begin{frame}{Limitations of Syntactic Independence}
+
+Consider two instructions belonging to different processes:
+
+\[
+    a:\ x:=x+1
+    \qquad
+    b:\ x:=x+2.
+\]
+
+We have
+\[
+    R(a)=W(a)=R(b)=W(b)=\{x\}.
+\]
+
+Are these actions independent?
+
+\pause
+
+Despite the read-write and write-write conflicts,
+\[
+    a(b(x))=b(a(x))=x+3.
+\]
+
+The actions commute and preserve each other's enabledness.
+
+\begin{block}{Conclusion}
+The read-write criterion is sufficient but not necessary
+for independence.
+\end{block}
+
+Syntactic analysis provides a conservative approximation
+of semantic independence without generating the state space.
+
+\end{frame}
+
+
+\begin{frame}{Querry: What is relevant?}
+  \begin{center}
+    \begin{large}
+      We are interested in one particular property.
+    \end{large}
+  \end{center}
+\end{frame}
+
+
+
+\begin{frame}{State Labelling and Visibility}
+
+Consider the LTL formula
+\[
+    \varphi = \mathbf{G}(x \geq 2).
+\]
+
+We define the set of atomic propositions
+\[
+    AP=\{x\geq 2\}
+\]
+and the state labelling function
+\[
+    L(s)=\{p\in AP \mid s\models p\}.
+\]
+
+An action $a$ is invisible if
+\[
+    s\xrightarrow{a}t \implies L(s)=L(t)
+\]
+for every transition labelled by $a$.
+
+In particular, $q_1$ and $p_2$ are invisible.
+
+\end{frame}
+
+
+\begin{frame}{Restricting State Labels to Relevant Propositions}
+
+Let $AP=\{x\geq 2\}$.
+We retain only the truth value of the relevant predicate:
+\[
+L(pc_P,pc_Q,x,y)=
+\begin{cases}
+\{x\geq 2\} & \text{if } x\geq 2,\\
+\emptyset   & \text{otherwise}.
+\end{cases}
+\]
+
+\centering
+\begin{tikzpicture}[
+    state/.style={draw,circle,minimum size=0.65cm},
+    >=Stealth,
+    every edge/.style={draw,->},
+    scale=0.85,
+    transform shape
+]
+
+\node[state] (s0) at (0,0) {$0$};
+
+\node[state] (s1) at (-2,-1.3) {$0$};
+\node[state] (s2) at ( 2,-1.3) {$0$};
+
+\node[state] (s3) at (-4,-2.6) {$0$};
+\node[state] (s4) at ( 0,-2.6) {$0$};
+\node[state] (s5) at ( 4,-2.6) {$1$};
+
+\node[state] (s6) at (-4,-3.9) {$0$};
+\node[state] (s7) at (-1.5,-3.9) {$0$};
+\node[state] (s8) at ( 1.5,-3.9) {$1$};
+\node[state] (s9) at ( 4,-3.9) {$1$};
+
+\node[state] (s10) at (-3,-5.2) {$1$};
+\node[state] (s11) at ( 0,-5.2) {$1$};
+\node[state] (s12) at ( 3,-5.2) {$1$};
+
+\path
+(s0) edge node[above left]  {$p_1$} (s1)
+     edge node[above right] {$q_1$} (s2)
+(s1) edge node[above left]  {$p_2$} (s3)
+     edge node[above right] {$q_1$} (s4)
+(s2) edge node[above left]  {$p_1$} (s4)
+     edge node[above right] {$q_2$} (s5)
+(s3) edge node[left]        {$q_1$} (s6)
+(s4) edge node[above left]  {$p_2$} (s7)
+     edge node[above right] {$q_2$} (s8)
+(s5) edge node[right]       {$p_1$} (s9)
+(s6) edge node[left]        {$q_2$} (s10)
+(s7) edge node[left]        {$q_2$} (s11)
+(s8) edge node[right]       {$p_2$} (s10)
+(s9) edge node[right]       {$p_2$} (s12);
+
+\end{tikzpicture}
+
+\end{frame}
+
+\begin{frame}{Visible and Invisible Actions}
+
+Let $\mathcal{T}=(S,Act,\to,s_0,AP,L)$ be an LSTS
+and let $\varphi$ be an LTL formula.
+
+Let $AP_\varphi\subseteq AP$ denote the set of atomic
+propositions occurring in $\varphi$.
+
+\begin{definition}
+An action $a\in Act$ is \emph{invisible} with respect
+to $\varphi$ if, for every transition
+$s\xrightarrow{a}t$,
+\[
+    L(s)\cap AP_\varphi = L(t)\cap AP_\varphi.
+\]
+Otherwise, $a$ is called \emph{visible}.
+\end{definition}
+
+We denote the sets of invisible and visible actions by
+$Inv_\varphi$ and $Vis_\varphi$, respectively.
+
+\begin{block}{Observation}
+Invisibility depends on the verified property,
+whereas independence depends on the semantics of actions.
+\end{block}
+
+\end{frame}
+
+
+\begin{frame}{Visible and Invisible Actions: Example}
+
+For the predicate $x\geq 2$, we obtain
+\[
+    Inv_\varphi=\{\textcolor{red}{p_1,p_2,q_1}\},
+    \qquad Vis_\varphi=\{q_2\}.
+\]
+
+\centering
+\begin{tikzpicture}[
+    state/.style={draw,circle,minimum size=0.65cm},
+    >=Stealth,
+    every edge/.style={draw,->},
+    invisible/.style={text=red},
+    scale=0.85,
+    transform shape
+]
+
+\node[state] (s0) at (0,0) {$0$};
+
+\node[state] (s1) at (-2,-1.3) {$0$};
+\node[state] (s2) at ( 2,-1.3) {$0$};
+
+\node[state] (s3) at (-4,-2.6) {$0$};
+\node[state] (s4) at ( 0,-2.6) {$0$};
+\node[state] (s5) at ( 4,-2.6) {$1$};
+
+\node[state] (s6) at (-4,-3.9) {$0$};
+\node[state] (s7) at (-1.5,-3.9) {$0$};
+\node[state] (s8) at ( 1.5,-3.9) {$1$};
+\node[state] (s9) at ( 4,-3.9) {$1$};
+
+\node[state] (s10) at (-3,-5.2) {$1$};
+\node[state] (s11) at ( 0,-5.2) {$1$};
+\node[state] (s12) at ( 3,-5.2) {$1$};
+
+\path
+(s0) edge node[above left,invisible]  {$p_1$} (s1)
+     edge node[above right,invisible] {$q_1$} (s2)
+(s1) edge node[above left,invisible]  {$p_2$} (s3)
+     edge node[above right,invisible] {$q_1$} (s4)
+(s2) edge node[above left,invisible]  {$p_1$} (s4)
+     edge node[above right]           {$q_2$} (s5)
+(s3) edge node[left,invisible]        {$q_1$} (s6)
+(s4) edge node[above left,invisible]  {$p_2$} (s7)
+     edge node[above right]           {$q_2$} (s8)
+(s5) edge node[right,invisible]       {$p_1$} (s9)
+(s6) edge node[left]                  {$q_2$} (s10)
+(s7) edge node[left]                  {$q_2$} (s11)
+(s8) edge node[right,invisible]       {$p_2$} (s10)
+(s9) edge node[right,invisible]       {$p_2$} (s12);
+
+\end{tikzpicture}
+
+\medskip
+\textcolor{red}{Red labels: invisible actions.}
+
+\end{frame}
+
+
+\begin{frame}{Stutter Equivalence}
+
+Let $\pi=s_0s_1s_2\ldots$ be an infinite path in an LSTS.
+Its observation sequence is
+\[
+    L(\pi)=L(s_0)L(s_1)L(s_2)\ldots
+\]
+
+\begin{definition}
+Two infinite sequences of state labels are
+\emph{stutter equivalent} if they become identical
+after collapsing each maximal block of identical
+consecutive labels into a single label.
+
+Two paths $\pi$ and $\pi'$ are stutter equivalent,
+denoted by $\pi\equiv_{\mathrm{st}}\pi'$,
+if their observation sequences are stutter equivalent.
+\end{definition}
+
+\textbf{Example:}
+\[
+    0011100111\ldots
+    \equiv_{\mathrm{st}}
+    0111001111\ldots
+\]
+
+\begin{block}{Intuition}
+We observe changes in state labels, but not the number
+of steps between consecutive changes.
+\end{block}
+
+\end{frame}
+
+\begin{frame}{Stutter Equivalence: Example}
+
+Consider two executions of our concurrent program:
+
+\[
+\begin{array}{ccccccccc}
+0 & \xrightarrow{p_1} & 0
+  & \xrightarrow{p_2} & 0
+  & \xrightarrow{q_1} & 0
+  & \xrightarrow{q_2} & 1 \\[3mm]
+0 & \xrightarrow{q_1} & 0
+  & \xrightarrow{q_2} & 1
+  & \xrightarrow{p_1} & 1
+  & \xrightarrow{p_2} & 1
+\end{array}
+\]
+
+The corresponding observation sequences are
+\[
+    00001^\omega
+    \qquad\text{and}\qquad
+    001^\omega.
+\]
+
+Both sequences are stutter equivalent.
+
+\begin{block}{Observation}
+Invisible actions introduce repetitions of state labels
+without changing the sequence of observations
+up to stuttering.
+\end{block}
+
+\end{frame}
+
+
+\begin{frame}{Stutter Invariance of LTL}
+
+Let $\mathrm{LTL}_{-X}$ denote the fragment of LTL
+without the next operator $\mathbf{X}$.
+
+\begin{theorem}
+For every $\varphi\in\mathrm{LTL}_{-X}$ and every
+pair of stutter equivalent paths $\pi,\pi'$,
+\[
+    \pi\models\varphi
+    \iff
+    \pi'\models\varphi.
+\]
+\end{theorem}
+
+\textbf{Why do we exclude the next operator?}
+
+Consider
+\[
+    \pi=01^\omega,
+    \qquad
+    \pi'=001^\omega.
+\]
+
+Although $\pi\equiv_{\mathrm{st}}\pi'$, we have
+\[
+    \pi\models\mathbf{X}p,
+    \qquad
+    \pi'\not\models\mathbf{X}p,
+\]
+where $p$ holds precisely in states labelled by $1$.
+
+\begin{block}{Goal of partial order reduction}
+Construct a smaller transition system preserving
+the set of observation sequences up to stutter equivalence.
+\end{block}
+
+\end{frame}
+
+
+
+
+
+
+
+
+
+
+
+
+
+\begin{frame}{Branching Bisimulation: Recall}
+\begin{definition}
+A symmetric relation $R$ is a branching bisimulation if, whenever
+$pRq$ and $p\xrightarrow{a}p'$, either
+\begin{itemize}
+\item $a=\tau$ and $p'Rq$, or
+\item $q\Rightarrow q_0\xrightarrow{a}q'$ with $pRq_0$ and $p'Rq'$.
+\end{itemize}
+Here $\Rightarrow=(\xrightarrow{\tau})^*$.
+\end{definition}
+\examplegraph{0}{a}
+The classes $\{p,r,q\}$ and $\{t,u\}$ define a branching bisimulation equivalence.
+\end{frame}
+
+\begin{frame}{From Branching Bisimulation to Stuttering Traces}
+\examplegraph{0}{a}
+Assume related states have equal observations $L(s)$.
+\begin{itemize}
+\item A silent step within an equivalence class can be matched by no step.
+\item A matching path may contain silent preparation within the source class.
+\item Hence matching finite paths have the same observations up to repetitions.
+\end{itemize}
+\[
+\begin{array}{c|l}p&0\,0\,1\,1\cdots\\q&0\,1\,1\cdots\end{array}
+\]
+For infinite paths, however, the matching construction may stop making progress.
+\end{frame}
+
+\begin{frame}{The Divergence Problem}
+\examplegraph{1}{a}
+The same branching bisimulation still works. But $p$ now has an infinite silent execution with observation $0^\omega$.
+No path from $q$ has this observation.
+\[
+q\models \mathbf F(x=1),\qquad p\not\models \mathbf F(x=1).
+\]
+Here $L(s)=x(s)$ and LTL satisfaction is universal over infinite paths.
+\end{frame}
+
+\begin{frame}{Divergence-Preserving Branching Bisimulation}
+\small
+\begin{definition}
+A branching bisimulation equivalence $R$ preserves explicit divergence if, whenever $pRq$ and
+\[
+p=p_0\xrightarrow{\tau}p_1\xrightarrow{\tau}\cdots,
+\qquad p_iRq\quad\text{for all }i,
+\]
+there exists an infinite path
+\[
+q=q_0\xrightarrow{\tau}q_1\xrightarrow{\tau}\cdots,
+\qquad pRq_i\quad\text{for all }i.
+\]
+\end{definition}
+\examplegraph{1}{a}
+Now $p$ and $q$ are not equivalent: only $p$ can diverge within the class with observation $0$.
+\end{frame}
+
+\begin{frame}{Why Branching Rather Than Weak Bisimulation?}
+
+\begin{center}
+\begin{tikzpicture}[->,>=stealth,
+    every node/.style={circle,draw,minimum size=7mm}]
+
+    \node (p) at (0,0) {$p$};
+    \node (p1) at (-1.5,-1.5) {$A$};
+    \node (p2) at (1.5,-1.5) {$B$};
+    \node (p3) at (0,-1.5) {};
+
+    \draw (p) -- node[left,draw=none] {$a$} (p1);
+    \draw (p) -- node[right,draw=none] {$b$} (p2);
+    \draw (p) -- node[right,draw=none] {$\tau$} (p3);
+    \draw (p3) -- node[below,draw=none] {$a$} (p1);
+
+    \node (q) at (5,0) {$q$};
+    \node (q1) at (3.5,-1.5) {$A$};
+    \node (q2) at (6.5,-1.5) {$B$};
+    \node (q3) at (5,-1.5) {};
+
+    \draw (q) -- node[right,draw=none] {$b$} (q2);
+    \draw (q) -- node[right,draw=none] {$\tau$} (q3);
+    \draw (q3) -- node[below,draw=none] {$a$} (q1);
+
+\end{tikzpicture}
+\end{center}
+
+States $p$ and $q$ are weakly bisimilar,
+but not branching bisimilar.
+
+Consider the $\mathrm{CTL}^{*}_{-X}$ formula:
+\[
+    \varphi = \mathrm{E}
+    \big((\mathrm{EF}\,B)\ \mathrm{U}\ A\big).
+\]
+
+\begin{itemize}
+    \item $p \models \varphi$: we can reach $A$ without
+    losing the possibility of reaching $B$ beforehand.
+    \item $q \not\models \varphi$: reaching $A$ requires
+    losing the possibility of reaching $B$ first.
+\end{itemize}
+
+\begin{alertblock}{Conclusion}
+Weak bisimulation does not preserve branching-time properties.
+Branching bisimulation preserves the branching structure.
+\end{alertblock}
+
+\end{frame}
+
+\begin{frame}
+\begin{center}
+  \begin{Large}
+    Problems.
+  \end{Large}
+\end{center}
+
+\end{frame}
+
+
+\begin{frame}{Different Actions, Same Observations}
+\examplegraph{0}{b}
+Suppose $a$ and $b$ are different actions, but both change the observable variable $x$ from $0$ to $1$.
+\begin{itemize}
+\item $p$ and $q$ are not branching bisimilar: $a$ cannot match $b$.
+\item Nevertheless, their infinite observation sequences differ only by repetitions.
+\end{itemize}
+If we verify state-based properties, action identities need not be observable.
+\end{frame}
+
+\begin{frame}[fragile]{Same Action, Different Observations}
+
+Consider an action $a$ defined by the following code:
+
+\begin{block}{Action $a$}
+\begin{verbatim}
+if y == 0:
+    x = x + 1
+else:
+    y = y + 1
+\end{verbatim}
+\end{block}
+
+Assume that we observe only the value of $x$.
+
+\begin{itemize}
+    \item If $y=0$, action $a$ changes the observable state.
+    \item If $y\neq 0$, action $a$ is observationally invisible.
+\end{itemize}
+
+\begin{alertblock}{Problem}
+The visibility of an action may depend on the state
+in which it is executed, not only on its label.
+\end{alertblock}
+
+This motivates a state-based rather than an action-based
+notion of equivalence.
+
+\end{frame}
+
+\begin{frame}{Stuttering Equivalence}
+Forget action labels and retain state observations $L$.
+\begin{definition}
+A symmetric relation $R$ is a stuttering bisimulation if $pRq$ implies $L(p)=L(q)$ and every step $p\to p'$ can be matched by
+\[
+q=q_0\to\cdots\to q_k,\qquad k\geq 0,
+\]
+where $pRq_i$ for $i<k$ and $p'Rq_k$.
+\end{definition}
+\examplegraph{0}{b}
+Again, $\{p,r,q\}$ and $\{t,u\}$ are equivalence classes.
+Unlike branching bisimulation, the definition does not compare action labels.
+\end{frame}
+
+\begin{frame}{Divergence-Preserving Stuttering Equivalence}
+\begin{definition}
+A stuttering bisimulation equivalence $R$ preserves divergence if, for every $pRq$, an infinite path from $p$ entirely inside its $R$-class exists iff such a path from $q$ exists.
+\end{definition}
+\examplegraph{1}{b}
+The states $p$ and $q$ are no longer equivalent.
+\medskip
+On total Kripke structures, divergence-preserving stuttering bisimulation guarantees matching infinite traces up to stuttering (finite constant blocks with identical labels), and hence preserves $\mathrm{LTL}_{-X}$.
+\end{frame}
+
+
+\begin{frame}
+\begin{center}
+  \begin{huge}
+  Putong the theory on track.
+  \end{huge}
+\end{center}
+\end{frame}
+
+\begin{frame}{Consistency of Actions and Observations}
+
+We return to labelled state transition systems.
+
+Assume that silent transitions preserve observations:
+\[
+    s\xrightarrow{\tau}t
+    \implies L(s)=L(t).
+\]
+
+Moreover, assume that visible actions have consistent
+effects on observations:
+\[
+\begin{aligned}
+    s\xrightarrow{a}s',\quad t\xrightarrow{a}t',
+    \quad L(s)=L(t)
+    \implies L(s')=L(t').
+\end{aligned}
+\]
+
+\begin{block}{Consequence}
+Starting from equal observations, matching visible actions
+produce equal observations, while silent actions introduce
+only stuttering.
+\end{block}
+
+We can therefore use action-based equivalences
+to reason about state-based properties,
+provided that divergence is handled appropriately.
+
+\end{frame}
+
+\begin{frame}{Hiding Invisible Actions}
+
+Recall our concurrent program:
+\[
+\begin{array}{ll}
+\textbf{Process } P & \textbf{Process } Q \\[1mm]
+p_1:\ x := x+1 & q_1:\ y := y+1 \\
+p_2:\ y := x   & q_2:\ x := 2
+\end{array}
+\]
+
+For the predicate $x\geq 2$, we have
+\[
+    Inv=\{p_1,p_2,q_1\}.
+\]
+
+We hide invisible actions by replacing their labels
+with $\tau$:
+\[
+    p_1,p_2,q_1\mapsto\tau,
+    \qquad q_2\mapsto q_2.
+\]
+
+The resulting alphabet is
+\[
+    Act'=\{\tau,q_2\}.
+\]
+
+\begin{alertblock}{Question}
+Which silent transitions can be safely prioritised?
+\end{alertblock}
+
+\end{frame}
+
+\begin{frame}{Intuition Behind $\tau$-Confluence}
+
+A silent transition is confluent if executing it
+does not prevent other possible transitions.
+
+\begin{center}
+\begin{tikzpicture}[>=Stealth,->,
+    state/.style={draw,circle,minimum size=8mm}]
+
+\node[state] (s)  at (0,0) {$s$};
+\node[state] (sp) at (2.5,0) {$s'$};
+\node[state] (t)  at (0,-2) {$t$};
+\node[state] (tp) at (2.5,-2) {$t'$};
+
+\draw[red,thick] (s) -- node[above] {$\tau$} (sp);
+\draw (s) -- node[left] {$a$} (t);
+\draw (sp) -- node[right] {$a$} (tp);
+\draw[red,thick] (t) -- node[below] {$\tau$} (tp);
+
+\node[state] (u)  at (5,0) {$u$};
+\node[state] (up) at (7.5,0) {$u'$};
+\node[state] (v)  at (5,-2) {$v$};
+
+\draw[red,thick] (u) -- node[above] {$\tau$} (up);
+\draw (u) -- node[left] {$a$} (v);
+
+\node at (1.25,-2.8) {Confluent};
+\node at (6.25,-2.8) {Not confluent};
+
+\end{tikzpicture}
+\end{center}
+
+\begin{block}{Difference from independence}
+Confluence is a property of individual transitions,
+rather than pairs of action labels.
+\end{block}
+
+\end{frame}
+
+
+\begin{frame}{Partial $\tau$-Confluence}
+
+  \vspace{-0.5cm}
+Let $T\subseteq{\xrightarrow{\tau}}$ be a set
+of silent transitions.
+
+We write
+\[
+s\xrightarrow{(a)}t
+\]
+if $s\xrightarrow{a}t$, or if $a=\tau$ and $s=t$.
+
+\begin{definition}[\cite{GrootePol2000}]
+An LTS is $T$-confluent if, for every
+$s\xrightarrow{\tau}_T s'$ and every
+$s\xrightarrow{a}t$, there exists $t'$ such that
+\[
+    s'\xrightarrow{(a)}t'
+    \qquad\text{and}\qquad
+    t\xrightarrow{(\tau)}_T t'.
+\]
+\end{definition}
+
+\begin{center}
+\begin{tikzpicture}[>=Stealth,->]
+\node (s)  at (0,0) {$s$};
+\node (sp) at (3,0) {$s'$};
+\node (t)  at (0,-1.5) {$t$};
+\node (tp) at (3,-1.5) {$t'$};
+
+\draw[red,thick] (s) -- node[above] {$\tau_T$} (sp);
+\draw (s) -- node[left] {$a$} (t);
+\draw[dashed] (sp) -- node[right] {$(a)$} (tp);
+\draw[red,dashed,thick]
+    (t) -- node[below] {$(\tau)_T$} (tp);
+\end{tikzpicture}
+\end{center}
+
+\vspace{-0.5cm}
+The closing silent transition must also belong to $T$,
+unless it is an empty step.
+
+\end{frame}
+
+
+\begin{frame}{Confluent Transitions Are Inert}
+
+\begin{definition}
+A silent transition $s\xrightarrow{\tau}t$
+is \emph{inert} if
+\[
+    s\approx_b t,
+\]
+where $\approx_b$ denotes branching bisimilarity.
+\end{definition}
+
+\begin{theorem}[\cite{GrootePol2000}]
+If an LTS is $T$-confluent, then every transition
+in $T$ is inert.
+\end{theorem}
+
+\begin{proof}[Proof idea]
+Consider the symmetric relation
+\[
+    R=\mathrm{Id}\cup T\cup T^{-1}.
+\]
+
+The $T$-confluence condition guarantees that
+transitions from related states can be matched
+according to the branching bisimulation conditions.
+
+\end{proof}
+
+\end{frame}
+
+
+\begin{frame}{The Largest Confluent Set}
+
+Different sets of silent transitions may satisfy
+the $T$-confluence condition.
+
+\begin{lemma}[\cite{GrootePol2000}]
+For every LTS, there exists a largest set
+$T_{\mathrm{conf}}$ of silent transitions such that
+the LTS is $T_{\mathrm{conf}}$-confluent.
+\end{lemma}
+
+\begin{proof}
+Let $\mathcal{C}$ be the family of all sets $T$
+such that the LTS is $T$-confluent.
+
+Define
+\[
+    T_{\mathrm{conf}}=\bigcup_{T\in\mathcal{C}}T.
+\]
+
+Every transition in $T_{\mathrm{conf}}$ belongs
+to some confluent set $T\in\mathcal{C}$.
+
+Its confluence diagrams can therefore also be
+completed using $T_{\mathrm{conf}}$.
+\end{proof}
+
+\begin{block}{Algorithmic consequence}
+Start with all silent transitions and iteratively
+remove transitions that violate confluence.
+\end{block}
+
+\end{frame}
+
+\begin{frame}[fragile]{ }
+
+
+\vspace{-0.1 cm}  
+\small We compute the largest confluent set by a
+greatest fixed-point computation.
+
+\begin{block}{\small Algorithm: simplified version}
+\begin{verbatim}
+T := all silent transitions
+
+repeat
+    Remove from T every transition that
+    violates the T-confluence condition
+until T does not change
+
+return T
+\end{verbatim}
+\end{block}
+
+The paper implements this computation using a stack
+of transitions that need to be reconsidered.
+
+\begin{theorem}[\small \cite{GrootePol2000}]
+The algorithm presented in the paper computes
+$T_{\mathrm{conf}}$ in time
+\[
+    O(m\cdot \mathrm{Fanout}_\tau^3),
+\]
+where $m$ is the number of transitions and
+$\mathrm{Fanout}_\tau$ is the maximal number of
+outgoing silent transitions.
+\end{theorem}
+
+\end{frame}
+
+\begin{frame}{Example: Computing the Confluent Set}
+
+\centering
+
+\begin{tikzpicture}[
+    state/.style={
+        draw,circle,minimum size=0.65cm
+    },
+    >=Stealth,
+    every edge/.style={draw,->},
+    candidate/.style={blue,thick},
+    rejected/.style={red,thick},
+    confluent/.style={green!60!black,very thick},
+    scale=0.85,
+    transform shape
+]
+
+\node[state] (s0) at (0,0) {$0$};
+
+\node[state] (s1) at (-2,-1.3) {$0$};
+\node[state] (s2) at ( 2,-1.3) {$0$};
+
+\node[state] (s3) at (-4,-2.6) {$0$};
+\node[state] (s4) at ( 0,-2.6) {$0$};
+\node[state] (s5) at ( 4,-2.6) {$1$};
+
+\node[state] (s6) at (-4,-3.9) {$0$};
+\node[state] (s7) at (-1.5,-3.9) {$0$};
+\node[state] (s8) at ( 1.5,-3.9) {$1$};
+\node[state] (s9) at ( 4,-3.9) {$1$};
+
+\node[state] (s10) at (-3,-5.2) {$1$};
+\node[state] (s11) at ( 0,-5.2) {$1$};
+\node[state] (s12) at ( 3,-5.2) {$1$};
+
+% Visible transitions
+\path
+(s2) edge node[above right] {$q_2$} (s5)
+(s4) edge node[above right] {$q_2$} (s8)
+(s6) edge node[left]        {$q_2$} (s10)
+(s7) edge node[left]        {$q_2$} (s11);
+
+% Silent transitions that will be rejected
+\only<1>{
+\begin{scope}[candidate]
+\draw[->] (s0) -- node[above left]  {$\tau$} (s1);
+\draw[->] (s0) -- node[above right] {$\tau$} (s2);
+\draw[->] (s1) -- node[above left]  {$\tau$} (s3);
+\draw[->] (s1) -- node[above right] {$\tau$} (s4);
+\draw[->] (s2) -- node[above left]  {$\tau$} (s4);
+\draw[->] (s4) -- node[above left]  {$\tau$} (s7);
+\end{scope}
+}
+
+\only<2->{
+\begin{scope}[rejected]
+\draw[->] (s0) -- node[above left]  {$\tau$} (s1);
+\draw[->] (s0) -- node[above right] {$\tau$} (s2);
+\draw[->] (s1) -- node[above left]  {$\tau$} (s3);
+\draw[->] (s1) -- node[above right] {$\tau$} (s4);
+\draw[->] (s2) -- node[above left]  {$\tau$} (s4);
+\draw[->] (s4) -- node[above left]  {$\tau$} (s7);
+\end{scope}
+}
+
+% Confluent silent transitions
+\only<1-2>{
+\begin{scope}[candidate]
+\draw[->] (s3) -- node[left]  {$\tau$} (s6);
+\draw[->] (s5) -- node[right] {$\tau$} (s9);
+\draw[->] (s8) -- node[right] {$\tau$} (s10);
+\draw[->] (s9) -- node[right] {$\tau$} (s12);
+\end{scope}
+}
+
+\only<3>{
+\begin{scope}[confluent]
+\draw[->] (s3) -- node[left]  {$\tau$} (s6);
+\draw[->] (s5) -- node[right] {$\tau$} (s9);
+\draw[->] (s8) -- node[right] {$\tau$} (s10);
+\draw[->] (s9) -- node[right] {$\tau$} (s12);
+\end{scope}
+}
+
+\end{tikzpicture}
+
+\medskip
+
+\only<1>{
+    \textcolor{blue}{Initially, all silent transitions
+    are candidates.}
+}
+
+\only<2>{
+    \textcolor{red}{Remove transitions for which
+    the confluence condition fails.}
+}
+
+\only<3>{
+    \textcolor{green!60!black}{
+    The remaining transitions form $T_{\mathrm{conf}}$.}
+}
+
+\end{frame}
+
+\begin{frame}{$\tau$-Priorisation}
+
+Suppose that a state has an outgoing confluent
+silent transition.
+
+We may retain this transition and remove all
+other outgoing transitions.
+
+\begin{center}
+\begin{tikzpicture}[>=Stealth,->,
+    state/.style={draw,circle,minimum size=8mm}]
+
+\node[state] (s) at (0,0) {$s$};
+\node[state] (t) at (-1.5,-1.5) {$t$};
+\node[state] (u) at (0,-1.5) {$u$};
+\node[state] (v) at (1.5,-1.5) {$v$};
+
+\draw[green!60!black,very thick]
+    (s) -- node[left] {$\tau_T$} (t);
+\draw (s) -- node[right] {$a$} (u);
+\draw (s) -- node[right] {$b$} (v);
+
+\node at (2.7,-0.75) {$\Longrightarrow$};
+
+\node[state] (sp) at (5,0) {$s$};
+\node[state] (tp) at (3.5,-1.5) {$t$};
+\node[state] (up) at (5,-1.5) {$u$};
+\node[state] (vp) at (6.5,-1.5) {$v$};
+
+\draw[green!60!black,very thick]
+    (sp) -- node[left] {$\tau_T$} (tp);
+
+\end{tikzpicture}
+\end{center}
+
+\begin{theorem}[\cite{GrootePol2000}]
+Let $A$ be a convergent, $T$-confluent LTS.
+If $B$ is a $\tau$-priorisation of $A$ with respect
+to $T$, then
+\[
+    s_A\approx_b s_B
+\]
+for every state $s$.
+\end{theorem}
+
+\end{frame}
+
+
+\begin{frame}{Why Convergence Is Necessary}
+
+\begin{definition}
+An LTS is \emph{convergent} if it admits no
+infinite sequence of silent transitions:
+\[
+    s_0\xrightarrow{\tau}s_1
+    \xrightarrow{\tau}s_2
+    \xrightarrow{\tau}\cdots
+\]
+\end{definition}
+
+\begin{center}
+\begin{tikzpicture}[>=Stealth,->,
+    state/.style={draw,circle,minimum size=8mm}]
+
+\node[state] (s) at (0,0) {$s$};
+
+\draw[green!60!black,very thick]
+    (s) edge[loop right] node {$\tau$} (s);
+\draw (s) edge[loop left] node {$a$} (s);
+
+\node at (2,0) {$\Longrightarrow$};
+
+\node[state] (t) at (4,0) {$s$};
+
+\draw[green!60!black,very thick]
+    (t) edge[loop right] node {$\tau$} (t);
+
+\end{tikzpicture}
+\end{center}
+
+The silent transition is confluent, but prioritising
+it removes the possibility of executing $a$.
+
+\begin{alertblock}{Problem}
+The resulting systems are not branching bisimilar.
+Confluence alone is insufficient in the presence
+of silent cycles. (Divergence problem.)
+\end{alertblock}
+
+The paper addresses this problem by collapsing
+strongly connected components of silent transitions.
+
+\end{frame}
+
+\begin{frame}{$\tau$-Compression}
+
+After $\tau$-priorisation, we may obtain chains
+of states with exactly one outgoing transition,
+labelled by $\tau$.
+
+\begin{center}
+\begin{tikzpicture}[>=Stealth,->,
+    state/.style={draw,circle,minimum size=8mm}]
+
+\node[state] (s) at (0,0) {$s$};
+\node[state] (s1) at (2,0) {$s_1$};
+\node[state] (s2) at (4,0) {$s_2$};
+\node[state] (s3) at (6,0) {$s_3$};
+
+\draw (s) -- node[above] {$a$} (s1);
+\draw (s1) -- node[above] {$\tau$} (s2);
+\draw (s2) -- node[above] {$\tau$} (s3);
+
+\node at (3,-0.9) {$\Downarrow$};
+
+\node[state] (t) at (0,-1.8) {$s$};
+\node[state] (t3) at (6,-1.8) {$s_3$};
+
+\draw (t) -- node[above] {$a$} (t3);
+
+\end{tikzpicture}
+\end{center}
+
+For a convergent LTS, define the silent descendant:
+\[
+d(s)=
+\begin{cases}
+d(t) &
+\begin{array}{l}
+\text{if }s\xrightarrow{\tau}t\text{ is the}\\
+\text{only outgoing transition of }s,
+\end{array}\\[2mm]
+s & \text{otherwise}.
+\end{cases}
+\]
+
+Replace each transition $s\xrightarrow{a}t$
+by $s\xrightarrow{a}d(t)$.
+
+
+
+\end{frame}
+
+\begin{frame}
+\begin{theorem}[\cite{GrootePol2000}]
+$\tau$-compression preserves branching bisimilarity.
+\end{theorem}
+\end{frame}
+
+\begin{frame}[fragile]{The Complete Reduction Algorithm}
+
+\begin{block}{Groote and van de Pol (2000)}
+\begin{verbatim}
+Eliminate silent cycles
+
+repeat
+    Compute the largest confluent set
+    Apply tau-priorisation
+    Apply tau-compression
+until the number of states stabilises
+\end{verbatim}
+\end{block}
+
+Compression may create new confluence diagrams.
+Therefore, the procedure is repeated.
+
+\begin{block}{Correctness}
+The resulting transition system is branching
+bisimilar to the original system.
+\end{block}
+
+
+
+\end{frame}
+
+\begin{frame}
+
+  \begin{alertblock}{LTL verification}
+Eliminating silent cycles does not necessarily
+preserve divergence.
+
+Additional conditions are required to guarantee
+preservation of $\mathrm{LTL}_{-X}$ properties.
+\end{alertblock}
+\end{frame}
+
+\begin{frame}{Preserving Divergence}
+
+  \vspace{-0.2cm}
+The elimination of $\tau$-cycles preserves ordinary
+branching bisimulation, but may destroy divergence.
+
+\begin{center}
+\begin{tikzpicture}[>=Stealth,->,
+    state/.style={draw,circle,minimum size=8mm}]
+
+\node[state] (s1) at (0,0) {$s_1$};
+\node[state] (s2) at (2,0) {$s_2$};
+\node[state] (s3) at (1,-1.5) {$s_3$};
+
+\draw (s1) -- node[above] {$\tau$} (s2);
+\draw (s2) -- node[right] {$\tau$} (s3);
+\draw (s3) -- node[left] {$\tau$} (s1);
+
+\node at (3.2,-0.5) {$\Longrightarrow$};
+
+\node[state] (s) at (5,-0.5) {$s$};
+\draw[red,thick]
+    (s) edge[loop above] node {$\delta$} (s);
+
+\end{tikzpicture}
+\end{center}
+
+We introduce a special action $\delta$ representing
+the possibility of infinite silent execution.
+
+\begin{itemize}
+    \item $\delta$ preserves state observations.
+    \item $\delta$ is treated as visible by the reduction algorithm.
+    \item The remaining $\tau$-transition graph is acyclic.
+    \item Infinite $\delta$-executions represent infinite stuttering.
+\end{itemize}
+
+We can now apply $\tau$-confluence reduction while
+retaining information about divergence.
+
+\end{frame}
+
+\begin{frame}{From $\tau$-Confluence to Modern Reduction Techniques}
+
+The $\tau$-confluence approach was proposed in 2000,
+when branching bisimulation minimisation required
+$O(mn)$ time.
+
+Its original purpose was to provide an efficient
+preprocessing step before bisimulation minimisation.
+
+Since then, more efficient algorithms have been developed:
+\[
+    O(mn)
+    \quad\longrightarrow\quad
+    O(m\log n).
+\]
+See, e.g., \cite{JansenGKW2020}.
+
+\begin{block}{Why did we study $\tau$-confluence?}
+Our main goal was to illustrate the concept of
+\emph{prioritisation}: restricting the order in which
+actions are executed without changing the relevant
+behaviour of the system.
+\end{block}
+
+This idea is fundamental to partial order reduction.
+
+\end{frame}
+
+
+\begin{frame}
+  \begin{center}
+    \begin{Huge}
+      Ample sets.
+    \end{Huge}
+  \end{center}
+  \end{frame}
+
+  \begin{frame}{From Prioritisation to Ample Sets}
+
+In $\tau$-confluence reduction, we prioritise selected
+silent transitions without changing the relevant
+behaviour of the system.
+
+However, we would like to avoid constructing the
+entire state space in the first place.
+
+\begin{block}{Main idea}
+Whenever several actions are enabled, explore only
+a carefully selected subset of them.
+\end{block}
+
+The selection is based on:
+\begin{itemize}
+    \item independence of actions,
+    \item visibility of actions,
+    \item possible future executions.
+\end{itemize}
+
+This is the idea behind the \emph{ample set approach}
+to partial order reduction.
+
+\end{frame}
+
+\begin{frame}{Ample Sets}
+
+Let $\mathcal{T}=(S,Act,\to,s_0,AP,L)$ be an LSTS.
+
+Recall that
+\[
+Enabled(s)=\{a\in Act\mid
+    \exists t:\ s\xrightarrow{a}t\}.
+\]
+
+\begin{definition}
+An ample set function assigns to each state $s$
+a subset of its enabled actions:
+\[
+    Ample(s)\subseteq Enabled(s).
+\]
+\end{definition}
+
+Instead of exploring all transitions from $s$,
+we explore only those labelled by actions
+belonging to $Ample(s)$.
+
+A state $s$ is called \emph{fully expanded} if
+\[
+    Ample(s)=Enabled(s).
+\]
+
+\begin{alertblock}{Question}
+How should we choose ample sets to preserve
+$\mathrm{LTL}_{-X}$ properties?
+\end{alertblock}
+
+\end{frame}
+
+\begin{frame}{The Reduced Transition System}
+
+Given an ample set function, define the reduced
+transition relation by
+\[
+s\xrightarrow{a}_{r}t
+\quad\Longleftrightarrow\quad
+s\xrightarrow{a}t
+\ \land\
+a\in Ample(s).
+\]
+
+Let $S_r$ be the set of states reachable from $s_0$
+using the reduced transition relation.
+
+The reduced LSTS is
+\[
+\mathcal{T}_r=
+(S_r,Act,\to_r,s_0,AP,L|_{S_r}).
+\]
+
+\begin{block}{Our goal}
+Construct $\mathcal{T}_r$ such that
+\[
+    \mathcal{T}\models\varphi
+    \iff
+    \mathcal{T}_r\models\varphi
+\]
+for every relevant formula
+$\varphi\in\mathrm{LTL}_{-X}$.
+\end{block}
+
+\end{frame}
+
+\begin{frame}{Avoiding Redundant Interleavings}
+
+Consider two independent invisible actions $a$ and $b$.
+
+\begin{center}
+\begin{tikzpicture}[>=Stealth,->,
+    state/.style={draw,circle,minimum size=8mm}]
+
+\node[state] (s)  at (0,0) {$s$};
+\node[state] (sa) at (-1.5,-1.5) {$s_a$};
+\node[state] (sb) at (1.5,-1.5) {$s_b$};
+\node[state] (t)  at (0,-3) {$t$};
+
+\draw (s) -- node[left] {$a$} (sa);
+\draw (s) -- node[right] {$b$} (sb);
+\draw (sa) -- node[left] {$b$} (t);
+\draw (sb) -- node[right] {$a$} (t);
+
+\node at (2.7,-1.5) {$\Longrightarrow$};
+
+\node[state] (rs) at (4.5,0) {$s$};
+\node[state] (ra) at (4.5,-1.5) {$s_a$};
+\node[state] (rt) at (4.5,-3) {$t$};
+
+\draw (rs) -- node[right] {$a$} (ra);
+\draw (ra) -- node[right] {$b$} (rt);
+
+\end{tikzpicture}
+\end{center}
+
+We choose
+\[
+    Ample(s)=\{a\}.
+\]
+
+Instead of exploring both interleavings $ab$ and $ba$,
+we explore only $ab$.
+
+\end{frame}
+
+\begin{frame}{What Can Go Wrong?}
+
+Suppose that we select only a subset of enabled actions.
+
+\begin{enumerate}
+    \item We may introduce artificial deadlocks.
+
+    \item An omitted action may enable another action
+    that conflicts with a selected action.
+
+    \item Changing the order of visible actions may
+    change the sequence of observations.
+
+    \item An omitted action may be postponed forever.
+\end{enumerate}
+
+\begin{block}{Solution}
+We impose four conditions on the ample set function
+to prevent these problems.
+\end{block}
+
+\end{frame}
+
+\begin{frame}{The Ample Set Conditions}
+
+The ample set approach imposes four conditions:
+
+\begin{description}
+    \item[C0 -- Deadlock preservation]
+    No artificial deadlocks are introduced.
+
+    \item[C1 -- Dependency condition]
+    Selected actions cannot be preceded by
+    dependent actions outside the ample set.
+
+    \item[C2 -- Visibility condition]
+    If a state is not fully expanded,
+    all selected actions must be invisible.
+
+    \item[C3 -- Cycle condition]
+    Enabled actions cannot be ignored forever.
+\end{description}
+
+\begin{block}{Correctness}
+Under these conditions, the reduced system preserves
+the original behaviour up to stutter-trace equivalence.
+\end{block}
+
+\end{frame}
+
+\begin{frame}{C0 -- Deadlock Preservation}
+
+\begin{block}{Condition C0}
+For every state $s$,
+\[
+    Ample(s)=\emptyset
+    \iff
+    Enabled(s)=\emptyset.
+\]
+\end{block}
+
+If at least one action is enabled in the original system,
+at least one action must be explored in the reduced system.
+
+\medskip
+
+The reduction must not introduce new deadlocks.
+
+\end{frame}
+
+\begin{frame}{Why Do We Need C0?}
+
+\begin{center}
+\begin{tikzpicture}[>=Stealth,->,
+    state/.style={draw,circle,minimum size=8mm}]
+
+\node[state] (s) at (0,0) {$0$};
+\node[state] (t) at (2,0) {$1$};
+\draw (s) -- node[above] {$a$} (t);
+\draw (t) edge[loop right] node {$b$} (t);
+
+\node at (3.5,0) {$\Longrightarrow$};
+
+\node[state] (r) at (5,0) {$0$};
+
+\end{tikzpicture}
+\end{center}
+
+Suppose that we choose
+\[
+    Ample(s)=\emptyset,
+    \qquad Enabled(s)=\{a\}.
+\]
+
+The reduced system contains an artificial deadlock.
+
+After extending deadlocks by infinite stuttering,
+the original system satisfies $\mathbf{F}p$,
+whereas the reduced system does not.
+
+Here $p$ holds in states labelled by $1$.
+
+\end{frame}
+
+\begin{frame}{C1 -- Dependency Condition}
+
+Let $I$ be the independence relation and let
+\[
+    D=(Act\times Act)\setminus I
+\]
+be the dependency relation.
+
+\begin{block}{Condition C1}
+For every finite path in the original system
+\[
+    s=s_0\xrightarrow{a_1}s_1
+    \xrightarrow{a_2}\cdots
+    \xrightarrow{a_k}s_k
+\]
+such that $a_i\notin Ample(s)$ for every $i$,
+we require
+\[
+    (a_i,b)\in I
+    \qquad
+    \text{for every }i\text{ and }b\in Ample(s).
+\]
+\end{block}
+
+In other words, no action dependent on an action
+in $Ample(s)$ may occur before the first execution
+of an action from $Ample(s)$.
+
+\end{frame}
+
+\begin{frame}{Understanding C1}
+
+Suppose that $b\in Ample(s)$ and consider a path
+\[
+    s\xrightarrow{a_1}s_1
+    \xrightarrow{a_2}\cdots
+    \xrightarrow{a_k}s_k
+    \xrightarrow{b}t,
+\]
+where no $a_i$ belongs to $Ample(s)$.
+
+By C1, $b$ is independent of every $a_i$.
+
+Consequently, we can move $b$ to the beginning
+of the execution:
+\[
+    a_1a_2\cdots a_kb
+    \quad\longrightarrow\quad
+    ba_1a_2\cdots a_k.
+\]
+
+\begin{block}{Consequence}
+Prioritising $b$ does not prevent the execution
+of the preceding actions and does not change
+the resulting state.
+\end{block}
+
+Notice that C1 concerns entire paths,
+not only currently enabled actions.
+
+\end{frame}
+
+\begin{frame}{Why Do We Need C1?}
+
+\begin{center}
+\begin{tikzpicture}[>=Stealth,->,
+    state/.style={draw,circle,minimum size=8mm}]
+
+\node[state] (s)  at (0,0) {$0$};
+\node[state] (sa) at (-2,-1.5) {$0$};
+\node[state] (sb) at (2,-1.5) {$0$};
+\node[state] (t)  at (0,-3) {$0$};
+\node[state] (u)  at (-4,-3) {$1$};
+
+\draw (s) -- node[left] {$a$} (sa);
+\draw[red,thick] (s) -- node[right] {$b$} (sb);
+\draw (sa) -- node[right] {$b$} (t);
+\draw (sb) -- node[right] {$a$} (t);
+\draw (sa) -- node[left] {$c$} (u);
+
+\draw (t) edge[loop below] node {$d$} (t);
+\draw (u) edge[loop below] node {$d$} (u);
+
+\end{tikzpicture}
+\end{center}
+
+Actions $a$ and $b$ are independent.
+However, $c$ is dependent on $b$.
+
+Choosing $Ample(s)=\{b\}$ eliminates the execution $ac$.
+
+Although $b$ is independent of every other currently
+enabled action, C1 is violated.
+
+\end{frame}
+
+\begin{frame}{C2 -- Visibility Condition}
+
+Recall that an action $a$ is invisible if
+\[
+    s\xrightarrow{a}t
+    \implies L(s)=L(t)
+\]
+for every transition labelled by $a$.
+
+Let $Inv$ denote the set of invisible actions.
+
+\begin{block}{Condition C2}
+For every state $s$,
+\[
+    Ample(s)\neq Enabled(s)
+    \implies
+    Ample(s)\subseteq Inv.
+\]
+\end{block}
+
+In other words, if we do not fully expand a state,
+all selected actions must be invisible.
+
+\medskip
+
+Invisible actions can be moved earlier in an execution
+without changing its observation sequence up to stuttering,
+provided that the dependency condition is satisfied.
+
+\end{frame}
+
+\begin{frame}{Why Do We Need C2?}
+
+\vspace{-0.5cm}  
+Consider two independent actions:
+\[
+    a:\ x:=1,
+    \qquad
+    b:\ y:=1.
+\]
+
+Initially, $x=y=0$. Both variables are observable.
+
+\begin{center}
+\begin{tikzpicture}[>=Stealth,->,
+    state/.style={draw,circle,minimum size=9mm}]
+
+\node[state] (s)  at (0,0) {$00$};
+\node[state] (sa) at (-2,-1.5) {$10$};
+\node[state] (sb) at (2,-1.5) {$01$};
+\node[state] (t)  at (0,-3) {$11$};
+
+\draw[red,thick] (s) -- node[left] {$a$} (sa);
+\draw (s) -- node[right] {$b$} (sb);
+\draw (sa) -- node[left] {$b$} (t);
+\draw (sb) -- node[right] {$a$} (t);
+
+\end{tikzpicture}
+\end{center}
+
+Choosing $Ample(s)=\{a\}$ removes the observation
+sequence
+\[
+    00,\ 01,\ 11.
+\]
+
+The reduced system satisfies
+$\mathbf{G}(y=1\implies x=1)$,
+but the original system does not.
+
+\end{frame}
+
+
+\begin{frame}{C3 -- Cycle Condition}
+
+Let $\mathcal{T}_r$ denote the reduced transition system.
+
+\begin{block}{Condition C3}
+For every cycle in the reduced system
+\[
+    s_0\xrightarrow{a_1}_r s_1
+    \xrightarrow{a_2}_r\cdots
+    \xrightarrow{a_k}_r s_0,
+\]
+we require
+\[
+    \bigcup_{i=0}^{k-1} Enabled(s_i)
+    =
+    \bigcup_{i=0}^{k-1} Ample(s_i).
+\]
+\end{block}
+
+Every action enabled at some state on the cycle
+must belong to the ample set of at least one
+state on that cycle.
+
+\medskip
+
+An action must not be ignored indefinitely
+by the reduction.
+
+\end{frame}
+
+\begin{frame}{Why Do We Need C3?}
+
+Consider two independent actions:
+\begin{itemize}
+    \item $a$: an invisible action that does not change the state,
+    \item $b$: a visible action that sets $x:=1$.
+\end{itemize}
+
+\begin{center}
+\begin{tikzpicture}[>=Stealth,->,
+    state/.style={draw,circle,minimum size=8mm}]
+
+\node[state] (s) at (0,0) {$0$};
+\node[state] (t) at (2.5,0) {$1$};
+
+\draw[red,thick] (s) edge[loop above] node {$a$} (s);
+\draw (s) -- node[above] {$b$} (t);
+\draw (t) edge[loop above] node {$a$} (t);
+\draw (t) edge[loop below] node {$b$} (t);
+
+\node at (4,0) {$\Longrightarrow$};
+
+\node[state] (r) at (5.5,0) {$0$};
+\draw[red,thick] (r) edge[loop above] node {$a$} (r);
+
+\end{tikzpicture}
+\end{center}
+
+Choosing $Ample(s)=\{a\}$ satisfies C0, C1 and C2.
+
+However, action $b$ is never explored.
+
+The reduced system satisfies $\mathbf{G}(x=0)$,
+whereas the original system does not.
+
+\end{frame}
+
+\begin{frame}{A Sufficient Cycle Condition}
+
+Recall that a state $s$ is fully expanded if
+\[
+    Ample(s)=Enabled(s).
+\]
+
+\begin{block}{Strong cycle condition}
+Every cycle in the reduced transition system
+contains at least one fully expanded state.
+\end{block}
+
+ogether with C1, this condition implies C3.
+
+\medskip
+
+It is stronger than necessary, but easier to enforce
+during state-space generation.
+
+\end{frame}
+
+\begin{frame}
+
+\begin{block}{Sufficient Condition for C3}
+\[
+    \text{C1}+\text{Strong cycle condition}\implies\text{C3}
+\]
+\end{block}
+
+
+\begin{block}{Implementation}
+When using depth-first search, we can use
+the DFS stack to prevent cycles consisting
+entirely of partially expanded states.
+\end{block}
+
+\end{frame}
+
+\begin{frame}{Implementing the Cycle Condition with DFS}
+
+Let $Stack$ denote the set of states currently
+on the DFS stack.
+
+Before accepting a candidate ample set
+$A\subsetneq Enabled(s)$, we check the following condition:
+
+\[
+    \forall a\in A,\quad
+    s\xrightarrow{a}t \implies t\notin Stack.
+\]
+
+\begin{block}{DFS Cycle Proviso}
+If a transition from the candidate ample set leads
+to a state on the DFS stack, reject the candidate
+and fully expand the current state:
+\[
+    Ample(s):=Enabled(s).
+\]
+\end{block}
+
+Every cycle in the reduced system contains a DFS
+back edge. The source of such an edge must therefore
+be fully expanded.
+
+Hence the strong cycle condition is satisfied.
+
+\end{frame}
+
+\begin{frame}{Correctness of the Ample Set Approach}
+
+\begin{theorem}
+Let $\mathcal{T}$ be a finite LSTS with deterministic
+actions and an independence relation $I$.
+
+Let $\mathcal{T}_r$ be the reduced system obtained
+using an ample set function satisfying
+conditions C0--C3.
+
+Then $\mathcal{T}$ and $\mathcal{T}_r$
+are stutter-trace equivalent, where every finite
+maximal path is extended by infinitely repeating
+its final state.
+\end{theorem}
+\begin{corollary}
+For every formula $\varphi\in\mathrm{LTL}_{-X}$
+over the observable propositions,
+\[
+    \mathcal{T}\models\varphi
+    \iff
+    \mathcal{T}_r\models\varphi.
+\]
+\end{corollary}
+
+The reduced system can be constructed without
+generating the entire original state space.
+
+\end{frame}
+
+\begin{frame}{The Role of Each Condition}
+
+\begin{center}
+\begin{tabular}{c|l}
+Condition & Guarantee \\ \hline
+C0 & No artificial deadlocks \\[2mm]
+C1 & Safe reordering of actions \\[2mm]
+C2 & Preservation of observations \\[2mm]
+C3 & No indefinite omission of actions
+\end{tabular}
+\end{center}
+
+\medskip
+
+\begin{block}{Two complementary mechanisms}
+C1 and C2 allow us to reorder finite executions.
+
+C0 and C3 ensure that the reduction does not
+lose relevant infinite behaviour.
+\end{block}
+
+\end{frame}
+
+\begin{frame}{Summary: Partial Order Reduction}
+
+\begin{itemize}
+    \item \textbf{Independence:}
+    determines which actions can be reordered.
+
+    \item \textbf{Visibility:}
+    determines which actions are relevant to the
+    verified property.
+
+    \item \textbf{Stutter equivalence:}
+    characterises the behaviour we need to preserve
+    for $\mathrm{LTL}_{-X}$ verification.
+
+    \item \textbf{$\tau$-confluence:}
+    demonstrates how silent transitions can be
+    safely prioritised.
+
+    \item \textbf{Ample sets:}
+    allow us to avoid exploring redundant interleavings
+    during state-space generation.
+\end{itemize}
+
+\begin{block}{Main idea}
+Do not generate the entire state space and then reduce it.
+Generate only the part needed to verify the property.
+\end{block}
+
+\end{frame}
+
+
+
+
+\begin{frame}[allowframebreaks]{References}
+    \footnotesize
+    \bibliographystyle{alpha}
+    \bibliography{ref}
+\end{frame}
+\end{document}
+
+
+
