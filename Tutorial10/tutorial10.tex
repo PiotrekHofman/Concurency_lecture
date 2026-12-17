@@ -1,0 +1,322 @@
+% !TeX program = pdflatex
+% Change \solutionstrue to \solutionsfalse for the student handout.
+\documentclass[12pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[a4paper,top=18mm,bottom=19mm,left=20mm,right=20mm,footskip=11mm]{geometry}
+\usepackage{amsmath,amssymb,array,booktabs,tikz}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Mazurkiewicz traces},pdfsubject={Theory of Concurrency: exercises and solutions},pdflang={en}}
+\newif\ifsolutions
+\solutionstrue
+\definecolor{accent}{HTML}{075D60}
+\newcommand{\runninghead}[1]{%
+  {\small\sffamily\bfseries\color{accent}Theory of Concurrency\hfill #1\par}
+  \vspace{2pt}{\color{accent}\hrule}\vspace{8pt}}
+\newcommand{\pagetitle}[1]{{\LARGE\sffamily\bfseries #1\par}\vspace{3pt}}
+\newcommand{\exercise}[3]{\par\addvspace{6pt}%
+  {\large\sffamily\bfseries\color{accent}#1.\enspace #2\hfill{\small #3}\par}}
+\newcommand{\stepsub}[1]{\par\noindent\textbf{(#1)}\enspace}
+\newcommand{\loc}{\operatorname{loc}}
+\newcommand{\word}[1]{\mathsf{#1}}
+\tikzset{event/.style={draw=accent,fill=accent!5,rounded corners=2pt,
+    minimum width=10mm,minimum height=7mm,inner sep=2pt},
+  cover/.style={->,>=stealth,draw=accent,semithick}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3.5pt}
+\setlength{\abovedisplayskip}{5pt}
+\setlength{\belowdisplayskip}{5pt}
+\raggedbottom
+\begin{document}
+\runninghead{Exercises \enspace|\enspace 90 minutes}
+\pagetitle{Mazurkiewicz traces}
+
+Fix a finite alphabet \(\Sigma\) and a symmetric, irreflexive independence relation
+\(I\subseteq\Sigma\times\Sigma\). The \emph{trace} \([w]\) consists of all words
+obtainable from \(w\) by swapping adjacent independent letters. The dependence
+graph has vertices \(\Sigma\) and an edge between each pair of distinct dependent
+letters. A letter is always dependent on itself.
+
+\textbf{Event order.} In \(w=a_1\cdots a_n\), an event is one occurrence of a letter.
+Order event \(i\) before event \(j\) whenever \(i<j\) and \((a_i,a_j)\notin I\).
+Taking the reflexive and transitive closure gives the event poset of \([w]\).
+Its linear extensions are precisely the possible orders of these events in
+representatives of the trace.
+
+\exercise{1}{Acyclic orientations}{10 min}
+Prove that the number of traces in which every letter occurs exactly once equals
+the number of acyclic orientations of the dependence graph.
+
+\exercise{2}{Realizing a dependence graph with processes}{15 min}
+Assign to each letter \(a\) a nonempty set of processes \(\loc(a)\). Two letters
+are independent exactly when their sets of processes are disjoint.
+\stepsub{a} Show that every finite simple graph can be realized as a dependence graph this way.
+\stepsub{b} Characterize the graphs admitting a realization with
+\(\lvert\loc(a)\rvert=2\) for every \(a\). Different letters may use the same pair of processes.
+
+\exercise{3}{Lexicographic order}{10 min}
+Fix a total order on \(\Sigma\). Suppose every permitted swap of two adjacent
+letters in \(w\) makes the word lexicographically larger. Must \(w\) be the
+lexicographically least representative of its trace? Prove the claim or give a counterexample.
+
+\exercise{4}{Recovering the independence relation}{15 min}
+Over \(\Sigma=\{a,b,c,d,e\}\), one trace has exactly four representatives.
+\[
+  \word{abcacdbea}\qquad \word{abcadcbea}\qquad
+  \word{bacacdbea}\qquad \word{bacadcbea}.
+\]
+Draw the Hasse diagram of its event poset. Find \emph{all} independence relations
+consistent with the data, and show that each yields exactly these four words.
+
+\exercise{5}{The causal history of an event}{10 min}
+A trace \(p\) is a \emph{prefix} of \(t\) if \(t=pu\) for some trace \(u\).
+A \emph{pyramid} is a nonempty trace whose event poset has exactly one maximal
+event, called its \emph{top}.
+
+Fix an event \(e\) in a finite trace \(t\). Occurrences of the same letter are
+distinguished by their occurrence number. Prove that exactly one prefix of \(t\)
+is a pyramid with top \(e\). Describe its event set.
+
+\newpage
+\runninghead{Exercises}
+\exercise{6}{Changing which processes see each letter}{15 min}
+An \emph{architecture} assigns a local alphabet \(\Sigma_p\) to each process \(p\),
+with \(\bigcup_p\Sigma_p=\Sigma\). On reading \(a\), exactly the processes in
+\(\loc(a)=\{p\mid a\in\Sigma_p\}\) participate. Each process has a finite local
+state with a fixed initial value. The other processes keep their states. The
+\emph{projection} of \(w\) to \(\Sigma_p\) is the word obtained by deleting all
+letters outside \(\Sigma_p\).
+
+\begin{center}\small
+\renewcommand{\arraystretch}{1.13}
+\begin{tabular}{@{}L{.225\linewidth} L{.37\linewidth} L{.32\linewidth}@{}}
+\toprule
+\textbf{Model} & \textbf{On a shared letter \(a\)} & \textbf{Accept at the end if}\\
+\midrule
+Asynchronous automaton & Update the participants' states jointly, using their entire current tuple. & The global state tuple belongs to a chosen set \(F\).\\
+Direct product & Each participant updates using \(a\) and its own current state. & Every local state is accepting.\\
+Synchronized product & Each participant updates using \(a\) and its own current state. & The global state tuple belongs to a chosen set \(F\).\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Let architectures \(A\) and \(B\) induce the same independence relation.
+\textbf{For each model, can every automaton over \(A\) be replaced by an
+equivalent automaton of that model over \(B\)?} The new automaton may use
+different states and transitions. It must accept exactly the same finite words.
+Prove each answer. You may use Zielonka's theorem.
+
+\textbf{Test case.} Take \(\Sigma=\{a,b,c\}\). In \(A\), one process sees all three
+letters. In \(B\), three processes see \(\{a,b\}\), \(\{a,c\}\), and \(\{b,c\}\),
+respectively. Both give \(I=\varnothing\). Try the language of words containing
+\(\word{ac}\) in consecutive positions. What does each process see on
+\(\word{acb}\), \(\word{bac}\), and \(\word{abc}\)?
+
+On the shared action \(a\), an asynchronous automaton can let \(P_{ab}\) tell
+\(P_{ac}\) whether it has seen a \(b\). In either product, \(P_{ac}\) updates
+from its own state and \(a\). For the synchronized case, try a sequence of
+\(\word{ab}\) and \(\word{ba}\) blocks with a single \(c\) inserted after one block.
+Which process sees the order within a block? Which processes see the marker?
+
+\exercise{7}{The minimum number of processes}{15 min}
+Let \(G=(\Sigma,E)\) be a finite simple dependence graph. Write \(\mu(G)\) for
+the smallest number of processes in a realization of \(G\). Each letter uses a
+nonempty set of processes of arbitrary size, as in Exercise~2(a).
+
+What is the complexity of finding \(\mu(G)\)?
+
+\ifsolutions
+\newpage
+\runninghead{Solutions \enspace|\enspace 1--4}
+\pagetitle{Graphs, words, and event orders}
+
+\exercise{1}{Acyclic orientations}{}
+For a permutation \(w\) of \(\Sigma\), orient each edge from the letter occurring
+earlier in \(w\) to the one occurring later. Positions increase along every
+directed path, so the orientation is acyclic. Swapping adjacent independent
+letters preserves the orientation. Every acyclic orientation is obtained by
+reading its vertices in a topological order.
+
+For injectivity, take permutations \(u,v\) with the same orientation. If \(a\)
+starts \(v\), every letter preceding \(a\) in \(u\) is independent of \(a\), since otherwise the edge joining those two letters would have opposite orientations. Move \(a\)
+to the front of \(u\), delete it from both words, and apply induction on the
+number of vertices. Thus \([u]=[v]\), giving the bijection.
+
+\exercise{2}{Realizing a dependence graph with processes}{}
+\stepsub{a} Create one process for each edge and assign it to the two endpoint
+letters. Give each isolated vertex a private process. Two distinct letters now
+share a process exactly when they are adjacent.
+\stepsub{b} The desired graphs are precisely the \emph{line graphs of loopless
+multigraphs}. Given a realization, make the processes vertices of a multigraph.
+Represent each letter by an edge joining its two participants. Equal participant
+pairs give parallel edges. Two letters are dependent exactly when their edges
+share an endpoint, which defines the line graph. Conversely, from any such
+multigraph, assign each edge-letter its two endpoints as processes. For example,
+the claw \(K_{1,3}\) would require at least three processes at its centre, one to share
+with each of its pairwise independent leaves.
+
+\exercise{3}{Lexicographic order}{}
+Take \(a<b<c\), with \(b\) independent of both \(a\) and \(c\), and \(a,c\)
+dependent. The only permitted swap in \(\word{cab}\) takes it to \(\word{cba}\),
+which is larger. Yet
+\(\word{cab}\longrightarrow\word{cba}\longrightarrow\word{bca}\),
+and \(\word{bca}<\word{cab}\).
+
+\exercise{4}{Recovering the independence relation}{}
+The subscripts count occurrences of the same letter. An event precedes another
+in the poset exactly when it comes first in every linear extension. Comparing
+the four representatives therefore gives the following covers, read from left to right.
+\begin{center}
+\begin{tikzpicture}[x=1.6cm,y=.48cm]
+\foreach \id/\x/\y/\lab in {A/0/1/a_1,B/0/-1/b_1,C/1/0/c_1,D/2/0/a_2,E/3/1/c_2,F/3/-1/d,G/4/0/b_2,H/5/0/e,J/6/0/a_3}
+  \node[event] (\id) at (\x,\y) {$\lab$};
+\foreach \from/\dest in {A/C,B/C,C/D,D/E,D/F,E/G,F/G,G/H,H/J}
+  \draw[cover] (\from) -- (\dest);
+\end{tikzpicture}
+\end{center}
+Write \(xy\) for the unordered pair \(\{x,y\}\). The pairs \(ab,cd\) are
+independent because the relative orders of their indicated occurrences vary.
+Each of \(ac,ad,ae,bc,bd,be\) occurs adjacently somewhere, and swapping it there
+would give a fifth word. These six pairs are dependent. Neither \(ce\) nor \(de\)
+is adjacent anywhere in the list. Choose any subset of these last two pairs and
+add it to \(\{ab,cd\}\) to obtain the independent pairs. Swaps of \(ab,cd\) reach the entire list, and every allowed swap stays within it. Hence all four choices work.
+
+\newpage
+\runninghead{Solutions \enspace|\enspace 5--6}
+\exercise{5}{The causal history of an event}{}
+The desired event set is \(\mathord{\downarrow}e=\{f\mid f\le e\}\), including
+\(e\) itself. It is closed under predecessors. List these events in a topological
+order, followed by a topological order of the remaining events. This gives a
+representative of \(t\) whose initial segment has \(e\) as its unique maximal
+event. Every linear extension of this down-set represents the same prefix trace.
+
+Conversely, the event set \(S\) of any prefix is closed under predecessors, since
+some representative lists \(S\) first. If \(e\) is its unique maximal event, then
+\(\mathord{\downarrow}e\subseteq S\). Every element of the finite poset \(S\)
+lies below a maximal element of \(S\), so \(S\subseteq\mathord{\downarrow}e\).
+This proves uniqueness.
+
+\exercise{6}{Changing which processes see each letter}{}
+
+\textbf{Asynchronous automata.} The answer is yes for every pair of architectures
+with the same \(I\). A finite asynchronous automaton recognizes a regular
+language. Independent actions have disjoint participants, so swapping them
+preserves the set of possible final tuples. The language is therefore
+\(I\)-closed. Zielonka's theorem gives a finite deterministic asynchronous
+automaton for that language over \emph{any} architecture inducing \(I\),
+including \(B\).
+
+\textbf{Direct products.} The answer is no in general. Use the test case in
+Exercise 6 and let \(L=\Sigma^*\word{ac}\Sigma^*\). In \(A\), a single finite
+automaton can remember whether the previous letter was \(a\) and whether it has
+already seen \(\word{ac}\). In \(B\), the state of each product component depends
+only on the projection to its own alphabet. The projections are
+\begin{center}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Word & \(P_{ab}\) sees & \(P_{ac}\) sees & \(P_{bc}\) sees & In \(L\)?\\
+\midrule
+\(\word{acb}\) & \(\word{ab}\) & \(\word{ac}\) & \(\word{cb}\) & yes\\
+\(\word{bac}\) & \(\word{ba}\) & \(\word{ac}\) & \(\word{bc}\) & yes\\
+\(\word{abc}\) & \(\word{ab}\) & \(\word{ac}\) & \(\word{bc}\) & no\\
+\bottomrule
+\end{tabular}
+\end{center}
+On \(\word{abc}\), process \(P_{ab}\) must accept its view from \(\word{acb}\).
+The other two must accept their views from \(\word{bac}\).
+All three accept, so the direct product incorrectly accepts \(\word{abc}\).
+
+\textbf{Synchronized products.} The answer is again no in general. This model
+can inspect the entire final tuple, so we need two inputs with the \emph{same}
+tuple and different membership in \(L\). Take deterministic local components
+(the subset construction is justified below). Let \(m\) be the number of states of
+\(P_{ab}\). Choose \(n\) with \(2^n>m\). Encode a bit string \(x\) of length \(n\)
+as \(n\) blocks, with \(0\) encoded by \(\word{ab}\) and \(1\) by \(\word{ba}\).
+Insert a single \(c\) immediately after block \(j\), where \(1\le j\le n\).
+Denote the resulting word by \(w(x,j)\). Since \(c\) occurs just once,
+\[
+   w(x,j)\in L
+   \quad\Longleftrightarrow\quad
+   \text{block }j\text{ ends in }a
+   \quad\Longleftrightarrow\quad x_j=1 .
+\]
+For example, the bit string \(01\) gives the blocks \(\word{ab}\,\word{ba}\).
+Marking the first produces \(\word{abcba}\), which is rejected. Marking the
+second produces \(\word{abbac}\), which is accepted.
+Process \(P_{ab}\) sees the full block sequence and misses the marker \(c\).
+Among the \(2^n\) possible sequences, two distinct strings \(x,x'\) give it the
+same final state. Choose a position \(j\) where \(x_j\ne x'_j\), and put \(c\)
+after that block in both words. Process \(P_{ac}\) sees \(a^jca^{n-j}\) on both,
+and \(P_{bc}\) sees \(b^jcb^{n-j}\) on both. All three final states therefore
+agree, although exactly one of the words is in \(L\).
+
+For nondeterministic product components the same argument applies after the
+local subset construction. For a fixed word the reachable global tuples form
+the product of the locally reachable subsets, so a final test on these subsets
+gives the original acceptance condition.
+
+\newpage
+\runninghead{Solutions \enspace|\enspace 7}
+\pagetitle{The minimum number of processes}
+
+\stepsub{a} Three processes suffice. Give them the local alphabets
+\[
+   \Sigma_1=\{a,b,c\},\qquad \Sigma_2=\{b,c,d\},\qquad \Sigma_3=\{e\}.
+\]
+The first two alphabets induce exactly the five required edges, including \(bc\),
+which they both cover. For the lower bound, \(a,d,e\) are pairwise independent.
+Their three nonempty sets of processes must be pairwise disjoint. Thus
+\(\mu(G)=3\).
+
+\stepsub{b} Let \(i(G)\) count the isolated vertices. Then
+\[
+   \boxed{\mu(G)=\theta_e(G)+i(G).}
+\]
+For the lower bound, consider any realization. The local alphabet of each
+process is a clique, since any two distinct letters sharing that process are
+dependent. Every edge must be covered by at least one such alphabet of size
+at least two. This requires at least \(\theta_e(G)\) processes. Each isolated
+letter also needs its own private process, since it is independent of every
+other letter.
+
+For the upper bound, take a minimum edge clique cover. Introduce one process
+per clique and assign it to all letters in that clique. Every edge is realized,
+and two distinct letters sharing a process are adjacent. Every nonisolated letter
+belongs to at least one covering clique. A private process for each isolated
+letter completes the realization. In particular, an edgeless graph on \(n\)
+letters needs \(n\) processes.
+
+\stepsub{c} The decision problem is \textbf{NP-complete}. For membership in NP,
+a certificate lists the local alphabets. If a realization using at most \(k\)
+processes exists, there is one with at most \(\min\{k,|E|+i(G)\}\) processes
+by the edge-by-edge construction in Exercise~2(a). The verifier checks the
+budget, that every letter occurs, and that two distinct letters occur together
+in some local alphabet exactly when they are adjacent. These checks take
+polynomial time, even when \(k\) is encoded in binary.
+
+For NP-hardness, map an \textsc{Edge Clique Cover} instance \((H,h)\) to the
+same dependence graph \(H\) with process budget \(h+i(H)\). Part (b) gives
+\[
+   \theta_e(H)\le h \quad\Longleftrightarrow\quad \mu(H)\le h+i(H).
+\]
+Counting the isolated vertices takes polynomial time. Computing the optimum
+\(\mu(G)\) is therefore NP-hard.
+
+\vfill
+{\footnotesize\textbf{Exercise sources.}
+1--3 and 5 adapt D.\,E. Knuth, \href{https://www-cs-faculty.stanford.edu/~knuth/taocp.html}{\emph{The Art of Computer Programming}},
+vol.\ 4, fascicle 6, \S7.2.2.2, exercises 325, 330, 332 and 339(a)
+(the last attributed to G. Viennot).
+4 and 6 adapt A. Cyriac and M. Mukund, \emph{Concurrency Theory}, Chennai Mathematical Institute, 2019,
+\href{https://www.cmi.ac.in/~madhavan/courses/concurrency2019/assignments/assignment1.pdf}{assignment 1, exercise 7}
+and \href{https://www.cmi.ac.in/~madhavan/courses/concurrency2019/assignments/assignment2.pdf}{assignment 2, exercise 2}.
+For the models in Exercise 6 see M. Mukund,
+\href{https://www.cmi.ac.in/~madhavan/courses/concurrency2018/literature/iisc2011-da.pdf}{\emph{Automata on Distributed Alphabets}}, sections 1.3--1.5.
+The complexity result used in Exercise~7 is due to L.\,T. Kou, L. Stockmeyer
+and C.\,K. Wong, \href{https://doi.org/10.1145/359340.359346}{\emph{Covering
+Edges by Cliques with Regard to Keyword Conflicts and Intersection Graphs}},
+\emph{Communications of the ACM} 21(2), 135--139 (1978).\par}
+\fi
+\end{document}
